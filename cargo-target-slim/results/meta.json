@@ -1,0 +1,13 @@
+{
+  "started": "2026-11-28T23:46:36+02:00",
+  "cap_bytes": 50000000000,
+  "cap_definition": "50_000_000_000 bytes (50 GB SI)",
+  "min_free_bytes": 21474836480,
+  "iterations": 20,
+  "stable_toolchain": "1.100.0",
+  "nightly_toolchain": "nightly-2026-11-24",
+  "registry_baseline_bytes": 316682240,
+  "exp_root": "/Users/listepo/Grok/cargo-target-slim-exp",
+  "rustc": "",
+  "cargo": ""
+}

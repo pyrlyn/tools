@@ -1,0 +1,17 @@
+{
+  "peak_experiment_bytes": 667987968,
+  "final_usage": {
+    "experiment_root": 618872832,
+    "sccache": 6766592,
+    "registry_now": 365797376,
+    "registry_delta": 49115136,
+    "total": 667987968,
+    "free": 102467846144
+  },
+  "enforcement_events": [],
+  "finished": "2026-11-29T00:07:56+02:00",
+  "cap_bytes": 50000000000,
+  "registry_baseline_bytes": 316682240,
+  "stopped": null,
+  "phase": "toggle+cranelift"
+}
