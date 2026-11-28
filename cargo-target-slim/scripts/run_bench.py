@@ -74,6 +74,10 @@ CSV_FIELDS = [
     "notes",
 ]
 
+# Never deleted by cap enforcement: logs, helper binaries and cloned source trees.
+PROTECTED_NAMES = {"cap-log.jsonl", "run.log", "results.csv", "fixture-src", "slim-bin", "swarfr-bin", "src-clones"}
+SLIM_BIN = EXP_ROOT / "slim-bin" / "rustc-slim"
+
 peak_experiment_bytes = 0
 enforcement_events: list[dict[str, Any]] = []
 registry_baseline = 0
@@ -233,7 +237,7 @@ def clean_job_artifacts(*, keep_targets: list[Path] | None = None, reason: str) 
     keep = {p.resolve() for p in (keep_targets or [])}
     removed: list[str] = []
     for child in EXP_ROOT.iterdir():
-        if child.name in {"cap-log.jsonl", "run.log", "results.csv", "fixture-src"}:
+        if child.name in PROTECTED_NAMES or child.name.endswith((".csv", ".json", ".jsonl", ".log")):
             continue
         if child.resolve() in keep:
             continue
@@ -557,6 +561,29 @@ VARIANTS: list[Variant] = [
 ]
 
 
+WRAPPER_VARIANTS: list[Variant] = [
+    Variant("wb_baseline", STABLE_TOOLCHAIN, "baseline"),
+    Variant("wb_incremental_false", STABLE_TOOLCHAIN, "incremental_false"),
+    Variant("wb_clean_p", STABLE_TOOLCHAIN, "clean_p"),
+    Variant("wb_wrap_clean", STABLE_TOOLCHAIN, "wrap_clean"),
+    Variant("wb_wrap_reuse", STABLE_TOOLCHAIN, "wrap_reuse"),
+    Variant("wb_swarfr", STABLE_TOOLCHAIN, "swarfr"),
+]
+
+
+def apply_wrapper_env(kind: str, name: str, env: dict[str, str]) -> None:
+    """Set rustc-slim env for the wrapper variants (RUSTC_WRAPPER is read by cargo as build.rustc-wrapper)."""
+    if kind not in {"wrap_clean", "wrap_reuse"}:
+        return
+    env["RUSTC_WRAPPER"] = str(SLIM_BIN)
+    log_dir = EXP_ROOT / "slim-logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    env["RUSTC_SLIM_LOG"] = str(log_dir / f"{name}.tsv")
+    if kind == "wrap_reuse":
+        env["RUSTC_SLIM_REUSE"] = "1"
+        env["RUSTC_SLIM_CACHE"] = str(EXP_ROOT / "slim-cache" / name)
+
+
 def make_variant_env(variant: Variant, target_dir: Path, build_dir: Path, sccache_dir: Path) -> dict[str, str]:
     env = base_env(variant.toolchain)
     env["CARGO_TARGET_DIR"] = str(target_dir)
@@ -568,6 +595,7 @@ def make_variant_env(variant: Variant, target_dir: Path, build_dir: Path, sccach
         env["SCCACHE_CACHE_SIZE"] = "10G"
     if variant.kind == "incremental_false":
         env["CARGO_INCREMENTAL"] = "0"
+    apply_wrapper_env(variant.kind, variant.name, env)
     return env
 
 
@@ -769,14 +797,21 @@ def build_swarfr(estimate: int) -> Path | None:
 
 
 def run_swarfr(swarfr: Path, target_dir: Path) -> str:
-    proc = subprocess.run(
-        [str(swarfr), "run", str(target_dir)],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    out = (proc.stdout + "\n" + proc.stderr).strip().replace("\n", " | ")
-    return f"exit={proc.returncode} {out[:500]}"
+    """Run swarfr the documented way: `swarfr status|run <dir>`.
+
+    swarfr accepts a cargo target dir itself, but only recognises it when `CACHEDIR.TAG` is
+    present. Cargo writes that file only when it creates the target dir; the first run of this
+    harness pre-created the directory, so the tag was missing and swarfr reported
+    "no cargo target dirs found". The swarfr variant therefore lets cargo create its target.
+    Default passes are lossless (compress/dedupe) and are gated by --min-age (3600 s) and
+    --min-size, so a fresh target is mostly left alone; the report shows exactly that.
+    """
+    outputs: list[str] = []
+    for args in (["status", str(target_dir)], ["run", str(target_dir), "--min-age", "0"]):
+        proc = subprocess.run([str(swarfr), *args], text=True, capture_output=True, check=False)
+        out = (proc.stdout + "\n" + proc.stderr).strip().replace("\n", " | ")
+        outputs.append(f"{args[0]} exit={proc.returncode} {out[:300]}")
+    return " || ".join(outputs)
 
 
 def iter_intermediate_roots(target_dir: Path, build_dir: Path | None) -> list[Path]:
@@ -919,7 +954,9 @@ def run_variant(variant: Variant, last_growth: int, swarfr: Path | None) -> int:
     write_extra_config(fixture, profile_config(variant.kind))
     apply_edit(fixture, 1)
     env = make_variant_env(variant, target_dir, build_dir, sccache_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
+    if variant.kind != "swarfr":
+        # For swarfr cargo must create the target dir itself so it writes CACHEDIR.TAG.
+        target_dir.mkdir(parents=True, exist_ok=True)
     if variant.kind == "nightly":
         build_dir.mkdir(parents=True, exist_ok=True)
     if variant.kind == "sccache":
@@ -1046,8 +1083,49 @@ def handle_signal(signum: int, _frame: Any) -> None:
     log(f"signal {signum} received; will stop at next cap check")
 
 
+def main_wrapper() -> int:
+    """Append-only run of WRAPPER_VARIANTS: keeps results.csv, meta.json and the first peak."""
+    global registry_baseline, peak_experiment_bytes
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
+    meta = json.loads((RESULTS_DIR / "meta.json").read_text(encoding="utf-8"))
+    registry_baseline = int(meta["registry_baseline_bytes"])
+    peak_experiment_bytes = 0
+    if not SLIM_BIN.is_file():
+        raise SystemExit(f"missing wrapper binary {SLIM_BIN}; build cargo-target-slim/rustc-slim first")
+    usage = experiment_usage()
+    update_peak(usage["total"])
+    cap_log("check", usage, estimate=0, projected=usage["total"], action="wrapper bench start", variant="", iteration=None)
+    last_growth = 100 * 1024 * 1024
+    swarfr: Path | None = None
+    only = None
+    if "--only" in sys.argv:
+        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+    for variant in WRAPPER_VARIANTS:
+        if only is not None and variant.name not in only:
+            continue
+        if variant.kind == "swarfr":
+            swarfr = build_swarfr(estimate=last_growth)
+        last_growth = run_variant(variant, last_growth=last_growth, swarfr=swarfr)
+    usage = experiment_usage()
+    update_peak(usage["total"])
+    cap_log("check", usage, estimate=0, projected=usage["total"], action="wrapper bench finished", variant="", iteration=None)
+    summary = {
+        "phase": "wrapper forward-edit",
+        "peak_experiment_bytes": peak_experiment_bytes,
+        "final_usage": usage,
+        "enforcement_events": enforcement_events,
+        "finished": tz_now(),
+        "cap_bytes": CAP_BYTES,
+    }
+    (RESULTS_DIR / "peak-wrapper-forward.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
 def main() -> int:
     global registry_baseline
+    if "wrapper" in sys.argv[1:]:
+        return main_wrapper()
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
     EXP_ROOT.mkdir(parents=True, exist_ok=True)

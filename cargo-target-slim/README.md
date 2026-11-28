@@ -90,3 +90,12 @@ experiment root if no binary is on disk.
 on a crate with 81 tests in a single binary, once per mitigation, including nightly LLVM vs
 Cranelift (`rustc-codegen-cranelift-preview`). It appends [results/toggle-results.csv](results/toggle-results.csv)
 and does not wipe the first `results.csv`. See [results/REPORT.md](results/REPORT.md).
+
+
+## Round 2 additions
+
+- `rustc-slim/`: std-only `rustc` wrapper prototype (stale-object cleaning, optional content-hash reuse), with its own README (risks, Cargo patch points).
+- `cargo-slim-d/slim-d.patch`: patch against Cargo `rust-1.100.0` (`3acc79c`) that restores a unit's earlier outputs by content hash instead of recompiling after a revert. Build it yourself into a private directory and call the binary by path; never replace the system cargo.
+- `scripts/run_d_bench.py`: toggle scenario with a counting wrapper, fingerprint logs and before/after snapshot diffs.
+- `scripts/run_large_bench.py`: full build + tests of a cloned project (tokio/ripgrep) under several settings, with in-flight cap enforcement.
+- Results and analysis: `results/REPORT.md` (section 7 labels every approach known or novel).

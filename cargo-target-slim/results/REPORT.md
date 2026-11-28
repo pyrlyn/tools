@@ -3,16 +3,28 @@
 Measured on Ivan's Mac (Apple Silicon, APFS) on 28–29 November 2026, Europe/Kiev (UTC+2).
 Toolchains: **rustc 1.100.0** (`0ef1bc386`, 2026-11-09) / **cargo 1.100.0** (`3acc79c0c`, 2026-11-05), and **rustc 1.102.0-nightly** (`20fe935d5`, 2026-11-23) with `rustc-codegen-cranelift-preview` installed for that nightly.
 
-The harness is `scripts/run_bench.py` (forward-edit loops) and `scripts/run_toggle_bench.py` (edit a test, `cargo test`, revert, `cargo test`). Raw data: [results.csv](results.csv), [toggle-results.csv](toggle-results.csv), [cap-log.jsonl](cap-log.jsonl), [peak.json](peak.json), [peak-toggle.json](peak-toggle.json). Experiment artifacts lived under `~/Grok/cargo-target-slim-exp`, not `/tmp`. No other repositories were modified. No pull request was merged.
+The harness is `scripts/run_bench.py` (forward-edit loops) and `scripts/run_toggle_bench.py` (edit a test, `cargo test`, revert, `cargo test`). Raw data: [results.csv](results.csv), [toggle-results.csv](toggle-results.csv), [d-results.csv](d-results.csv), [d-workspace-results.csv](d-workspace-results.csv), [d-diffs.jsonl](d-diffs.jsonl), [large-results.csv](large-results.csv), [cap-log.jsonl](cap-log.jsonl), the `peak*.json` files. D harness: `scripts/run_d_bench.py`; large-project harness: `scripts/run_large_bench.py`; wrapper: `rustc-slim/`; Cargo patch: `cargo-slim-d/slim-d.patch`. Experiment artifacts lived under `~/Grok/cargo-target-slim-exp`, not `/tmp`. No other repositories were modified. No pull request was merged.
+
+## Round 2 summary (28–29 Nov, read this first)
+
+Ivan added a hard constraint in this round: the answer must not rely on known approaches. Everything measured in sections 1–6 below is therefore a **known-approach baseline**; section 7 labels each item. The only new approach that was built and measured is **D** (section 4). A, B, C and E are analysed but not benchmarked (section 9); the combinations are blocked on those.
+
+| What | Result |
+| --- | --- |
+| **D** (patched cargo, content-addressed generations), 20-cycle toggle | `target/` growth **+155,648 B** vs **+6,221,824 B** stock (−97.5%). **0 rustc runs on all 20 reverts** (stock: 40 rustc runs over 40 steps). Revert re-emits **0 new files** (stock: 67 per step). Tests 81/81 on every step; test names and, for D, the test **binary bytes** after a revert equal the original. Stock binaries differ after a revert. |
+| D cost | A generation store next to the target: 2.4 MB for the toggle fixture, 49 MB for the 3-crate workspace (more than the 44 MB target there). |
+| Real project (tokio, 1607 tests) | default peak **2.38 GB**; `incremental=false` + `debug=0` (known approach) **674 MB**, tests pass, build 22.1 s → 14.2 s. |
+| Stale-`.o`-deleting wrapper | Works (flat, tests pass), but it is cleanup, so it is a known-approach baseline. Upstream Cargo already wipes the unit out dir (`70f2154`, in the `rust-1.101.0` branch, not in 1.100). |
+| E (single dep-info file) | `.d` files are **0.03–0.37%** of `target/`, `.o` files **43–83%**. Not worth building. |
 
 ## Disk cap
 
 | Rule | Value | What happened |
 | --- | --- | --- |
 | Hard cap | **50 GB SI** (`50_000_000_000` bytes), covering experiment target dirs, the experiment sccache dir, `~/.cargo/registry` growth vs the start baseline, and a RAM disk if one had been used (none was) | Never approached |
-| Free-disk floor | Below **20 GiB** free, clean only caches and this job's artifacts, never other project `target/` dirs | Free space stayed at **95.4–96.7 GiB**; no cleanup was required |
-| Cap checks | 425 lines in `cap-log.jsonl` (before each variant and each iteration/cycle) | **0 enforcement events**, **0 stops** |
-| Peak actually reached | **667,987,968 bytes** (637.04 MiB) at 2026-11-29 00:07:56 +02 | Registry delta vs baseline: 49,115,136 bytes; experiment root 618,872,832 bytes; sccache 6,766,592 bytes |
+| Free-disk floor | Below **20 GiB** free, clean only caches and this job's artifacts, never other project `target/` dirs | Free space stayed above **70 GiB**; no cleanup was required |
+| Cap checks | 1013 lines in `cap-log.jsonl` (before each variant and each iteration/cycle, plus in-flight sampling of the large builds every 8 s) | **0 enforcement events**, **0 stops** |
+| Peak actually reached | **24,505,020,416 bytes (24.5 GB, 49% of the cap)** at 2026-11-29 01:17:44 +02, dominated by the ten kept tokio target dirs (about 18 GB). Rounds 1 and 2 before the tokio runs peaked at 667,987,968 (first run) and 1,075,367,936 (wrapper runs) bytes | Free disk never below 70.8 GiB (lowest sampled 76.0 GB) |
 
 ## Layout note (Cargo 1.100)
 
@@ -98,7 +110,162 @@ What Cranelift **does not** do:
 - It is not a substitute for `incremental = false` or `cargo clean -p` on stable.
 - Combining it with `RUSTC_WRAPPER=sccache` worked, but did not shrink the rebuild set and did not beat LLVM on wall time in a meaningful way here. No separate “rustc-wrapper interception prototype” was present in this tree; sccache is the wrapper that was tested.
 
-## What to use, in order, for this pain
+## 4. D: content-addressed generations in a patched Cargo (novel)
+
+**Idea.** Cargo's freshness test is "something changed since the last build". Reverting an edit is a new change, so Cargo rebuilds and rustc writes a new object set. D keys a unit by *content*: the hash of Cargo's own fingerprint hash, the content of every source in the unit's previous dep-info, and the keys of all its dependencies. After a successful build the unit's outputs (its out dir minus `.rcgu.o`, plus its fingerprint dir) are stored under that key. A dirty unit with a known key gets the files copied back and counts as fresh: rustc never runs and no new file names appear.
+
+**Build.** Cargo `rust-1.100.0` branch (`3acc79c`, Cargo 0.101.0) cloned to `~/Grok/cargo-target-slim-exp/src-clones/cargo-d`, patched in `src/compiler/fingerprint/mod.rs` (+246 lines, a `slim_d` module and two hooks in `prepare_target`), built with stable 1.100.0 into `~/Grok/cargo-target-slim-exp/cargo-d-bin/cargo-patched` and called by explicit path. The system cargo was not touched. The patch is saved as `cargo-slim-d/slim-d.patch`. Enable with `CARGO_SLIM_D=1 CARGO_SLIM_D_STORE=<dir>`.
+
+**Harness.** `scripts/run_d_bench.py`, same toggle fixture (81 tests), 20 cycles of edit → `cargo test` → revert → `cargo test`, plus an *idle* `cargo test` after every revert (no source change). Per step it records: cargo's fingerprint decision (`CARGO_LOG=cargo::compiler::fingerprint=info`, in `results/d-diffs.jsonl` and `~/Grok/cargo-target-slim-exp/d-logs`), the number of real rustc invocations (the `rustc-slim` binary used as a counting pass-through with cleaning off), a before/after snapshot diff of `target/` (new paths, new inodes, changed mtimes), size and growth, tests, and a correctness check against the first build of the original source. Raw rows: [d-results.csv](d-results.csv), [d-workspace-results.csv](d-workspace-results.csv), [d-diffs.jsonl](d-diffs.jsonl).
+
+**Does a revert re-emit files on stock Cargo? Yes, proven directly.** On every revert stock cargo logs `stale: changed .../src/lib.rs` and `dirty: FsStatusOutdated(StaleItem(ChangedFile {...}))` for both units (lib and lib-test), runs rustc twice, creates **67 new paths** (incremental session files plus objects) and replaces 4 inodes. `-Zchecksum-freshness` with `fingerprint = "content"` does not change this: the fingerprint file on disk describes the *edited* state, so the original content is still a mismatch.
+
+| Metric (20 cycles) | stock cargo (control) | stock + checksum freshness | **D patched** | D + checksum freshness |
+| --- | --- | --- | --- | --- |
+| `target/` after initial build | 3,936,256 | 3,936,256 | 3,936,256 | 3,936,256 |
+| `target/` after cycle 20 (= peak) | 10,158,080 | 10,158,080 | **4,091,904** | 4,091,904 |
+| Growth over 20 cycles | +6,221,824 | +6,221,824 | **+155,648** | +155,648 |
+| Mean growth per step (edit, revert) | 155,546 | 155,546 | **3,891** | 3,891 |
+| Files in `debug/build` (start → end) | 44 → 1204 | 44 → 1204 | **44 → 73** | 44 → 73 |
+| `.rcgu.o` files at end | 1189 | 1189 | **58** | 58 |
+| rustc runs: edit steps / revert steps / idle steps | 40 / 40 / 0 | 40 / 40 / 0 | **2 / 0 / 0** | 2 / 0 / 0 |
+| New paths per edit step / per revert step | 67 / 67 | 67 / 67 | **3.4 / 0** | 3.4 / 0 |
+| New inodes per edit / revert step (files replaced in place) | 4 / 4 | 4 / 4 | 14.4 / 15 | 14.4 / 15 |
+| Units dirty per edit / revert / idle step | 2 / 2 / 0 | 2 / 2 / 0 | 2 / 2 / 0 (restored, not rebuilt) | 2 / 2 / 0 |
+| Mean wall per edit / revert / idle step (s) | 0.564 / 0.573 / 0.198 | 0.561 / 0.584 / 0.198 | **0.350 / 0.352** / 0.198 | 0.350 / 0.345 / 0.199 |
+| Generation store (extra disk, not in `target/`) | none | none | 2.4 MB (4 generations × 2 units) | 2.4 MB |
+| Disk total at peak (target + store) | 10.2 MB | 10.2 MB | **6.5 MB** | 6.5 MB |
+| Tests passed / failed (all 61 steps) | 81 / 0 | 81 / 0 | 81 / 0 | 81 / 0 |
+| Test names after revert equal the original | yes | yes | yes | yes |
+| Test binary bytes after revert equal the original | **no** (differs every time) | no | **yes** (SHA-256 identical) | yes |
+| Binary contains the right marker (`TOGGLE_B` after edit, `TOGGLE_A` after revert) | yes | yes | yes | yes |
+
+The 3.4 new paths per edit step average a single event: the first edit (cycle 1) has no stored generation and compiles normally (2 rustc runs, 67 new paths); every later edit and revert is a restore. Restored files are replaced in place (new inode, same name), so no name accumulates. The idle step shows 0 dirty units: the restored fingerprint files are stamped with the current mtime. (An earlier build of the patch kept the stored mtime, which made the next idle build dirty again; that is fixed and the table is from the fixed build.)
+
+**Dependency edges (3-crate workspace, `core → util → app` plus an integration test, `cargo test --workspace`, 10 cycles toggling `core` between two states).** A change in `core` dirties 9 units (all dependents).
+
+| | stock cargo | D patched |
+| --- | --- | --- |
+| rustc runs over the 20 toggle steps (initial build: 24 for both) | 180 | **16** |
+| `target/` initial → final (growth) | 44,752,896 → 47,185,920 (+2,433,024) | 44,756,992 → 44,949,504 (**+192,512**) |
+| Mean wall per step (s) | 1.67 | 1.17 |
+| Generation store | none | **49 MB** (target 44 MB): total disk is larger than stock here |
+| Tests (the tests assert the state of `core`, so a wrong generation would fail) | 7 passed, 0 failed, every step | 7 passed, 0 failed, every step |
+| Test names equal for the same state | yes | yes |
+
+**Verdict on D.** The core patch works on real attempts (one design iteration: restore, then fix the mtime stamp; no failure needed the 10-attempt budget). Revert-driven growth is removed (−97.5% target growth, 0 rustc runs on reverts, byte-identical binaries), and the dirty/rebuild decision is no longer the cause of file pile-up. It does not remove the first build of each state, and it is not free in disk: the store holds up to 4 generations per unit, so for bigger outputs the *total* can exceed a stock `target/`. It is not cleanup of `target/` (nothing is deleted by size or age) but it does bound growth by storing, so Ivan should judge whether he counts it as "known".
+
+**Soundness limits of D (not hidden).**
+- The key covers Cargo's fingerprint (rustc version, flags, features, profile, dependency fingerprints), the content of every file in the unit's *previous* dep-info, and the keys of dependencies. Files a build script or proc macro reads without declaring them, native libraries, and environment variables rustc tracks in dep-info but Cargo's fingerprint does not include are not covered, so a change there could restore a stale generation.
+- Local units that depend on a local `build.rs` run get no key and are never restored.
+- A store write is not synchronised with a concurrent Cargo on the same store (writes go to a temp dir and are renamed; two writers of the same key are harmless; eviction removes whole entries).
+- Restoring copies files and stamps them; Cargo's own hardlinks into `target/debug/` (uplifts) are re-created by its normal link step because the unit is reported fresh.
+- Debug info: restored binaries reference `.o` files by name, same as any build with `split-debuginfo=unpacked`.
+- A patched Cargo has to be rebased on every release.
+
+## 5. Wrapper that deletes stale outputs (`rustc-slim`), known-approach baseline
+
+Source: `rustc-slim/` (std only, 7 unit tests, clippy clean), documented in `rustc-slim/README.md` with the correctness and parallel-build risks and a table of Cargo code a patch would touch. It parses `--crate-name`, `--out-dir`, `-C extra-filename`, `-C incremental`, `--emit`, `--extern`, runs rustc, and after a successful compile unlinks the unit's `*.rcgu.o` files that existed before and were not rewritten. An optional content-hash cache reuses outputs.
+
+Root cause found while building it: rustc names every object `<crate>[-<extra>].<cgu>.<session>.rcgu.o`, where `<session>` is `invocation_temp`, a random token that exists **only when `-C incremental` is on** (`rustc_interface/src/util.rs::build_output_filenames` → `OutputFilenames::temp_path_ext_for_cgu` in `rustc_session/src/config.rs`). Each incremental session therefore writes a new name for every codegen unit. Cargo 1.100 never clears the unit out dir; Cargo master does (`70f2154`, 2026-10-29, "Remove unit out dir before building the unit"), which is in the `rust-1.101.0` Cargo branch and not in `rust-1.100.0` (checked with `git merge-base --is-ancestor`). That is why nightly 1.102 stays flat. **On 1.101+ the wrapper is redundant.**
+
+Toggle, stable 1.100, 20 cycles (same fixture as section 2, rerun in the same session):
+
+| Variant | target/ cycle 1 → 20 | Files in `debug/build` | Mean edit / revert s | Tests |
+| --- | --- | --- | --- | --- |
+| baseline | 3,936,256 → 10,002,432 | 44 → 1175 | 0.420 / 0.413 | 81/81 |
+| `incremental=false` | 1,523,712 → 1,585,152 | 17 → 17 | 0.337 / 0.336 | 81/81 |
+| `cargo clean -p manytests` after each step | 3,936,256 flat | 44 → 0–44 | 0.451 / 0.448 | 81/81 |
+| wrapper, clean only | 3,936,256 → 3,932,160 | 44 → 44 | 0.427 / 0.410 | 81/81 |
+| wrapper, clean + reuse (hit on every step after cycle 1) | 3,936,256 flat | 44 → 44 | **0.216 / 0.208** | 81/81 |
+
+Forward edit (3-crate workspace, 20 iterations, mean build + test s):
+
+| Variant | target/ iter 1 → 20 | unit files | build / test s | Failures |
+| --- | --- | --- | --- | --- |
+| baseline | 45,035,520 → 47,468,544 | 357 → 3340 | 0.42 / 1.32 | 0 |
+| `incremental=false` | 40,042,496 → 40,288,256 | 209 | 0.39 / 1.15 | 0 |
+| `cargo clean -p` | 45,035,520 flat | 357 | 0.41 / 1.30 | 0 |
+| wrapper, clean | 45,035,520 → 45,056,000 | **357** | 0.41 / 1.31 | 0 |
+| wrapper, clean + reuse | 45,035,520 → 45,056,000 | 357 | 0.42 / 1.34 | 0 |
+
+A first version of the wrapper missed the executable's objects (named `app.<cgu>.<session>.rcgu.o`, no extra-filename) and left 114 extra files; the rows are kept as `wb_wrap_*_v0_nobin` in `results.csv`.
+
+**Case where cache cleaning does not help but the wrapper does:** `cargo-sweep`, unit pruning and `sccache` leave the toggle growth untouched (section 2), `cargo clean -p` and `incremental=false` stop it but lose incremental state, and only the wrapper keeps incremental compilation *and* a flat directory. On this tiny fixture incremental state is not worth anything (non-incremental is faster), so the win is size without a rebuild penalty only in principle; it was not measured on a large crate. The same property is what D has, without deleting anything.
+
+## 6. Real project: tokio (known-approach baseline) and swarfr rerun
+
+Project chosen by footprint: ripgrep (`3e85c6c`) default build + tests gave 698,925,056 B (6447 files, 33 test executables, 1378 tests); tokio (`0dfdc6a`, 2026-11-27) gave **2,382,635,008 B** (25,211 files, 199 test executables, 1607 tests), so tokio was used. Command: `cargo test -p tokio --features full --lib --tests --no-fail-fast` (doctests excluded) on stable 1.100.0, in `~/Grok/cargo-target-slim-exp/src-clones/tokio`. All settings were passed by environment variable or `--config`, and no tracked file was changed (`git status` shows only an ignored `Cargo.lock` that Cargo generated). Peak is the maximum of in-flight samples (every 8 s) and the final size. Data: [large-results.csv](large-results.csv).
+
+| Config | Peak = final `target/` (bytes) | Build s | Test s | Tests | < 1 GB peak |
+| --- | --- | --- | --- | --- | --- |
+| default | 2,382,635,008 | 22.1 | 68.9 | 1607 / 0 failed | no |
+| `incremental=false` | 1,244,319,744 | 14.6 | 64.3 | 1607 / 0 | no |
+| deps `debug=0` (`profile.dev.package."*".debug=0`) | 2,311,651,328 | 21.8 | 69.4 | 1607 / 0 | no |
+| `debug=line-tables-only` | 1,807,060,992 | 18.1 | 69.1 | 1607 / 0 | no |
+| `debug=0` | 1,509,634,048 | 18.0 | 69.5 | 1607 / 0 | no |
+| `split-debuginfo=packed` | 5,163,921,408 | 29.2 | 71.2 | 1607 / 0 | no (worse) |
+| `split-debuginfo=off` | 2,349,080,576 | 21.4 | 70.4 | 1607 / 0 | no |
+| **`incremental=false` + `debug=0`** | **673,816,576** | **14.2** | 68.9 | 1607 / 0 | **yes** |
+| `incremental=false` + `line-tables-only` + `split-debuginfo=off` | 753,729,536 | 18.7 | 68.8 | 1607 / 0 | yes |
+
+The best combination reaches **674 MB peak (−72%)** with all tests passing and build time **−36%** (22.1 → 14.2 s); test time is dominated by running the tests and is unchanged. This is entirely known-approach configuration. Not run, because the plan changed to novel approaches: wrapper, sccache cold/warm, nightly build-dir and swarfr on tokio.
+
+**swarfr, correct invocation.** The earlier "no cargo target dirs found" was a harness bug: swarfr accepts a target dir directly but only if cargo's `CACHEDIR.TAG` is present, and the harness had pre-created the directory, so cargo never wrote the tag. The harness now lets cargo create it and runs `swarfr status <target>` and `swarfr run <target> --min-age 0` (lossless compress/dedupe passes only). Result on the forward-edit workspace (45,039,616 → **27,029,504 B, −40%**, 3340 files unchanged, 20/20 iterations with tests passing). It saves space but keeps every file, and its report flags `PROJECT GONE` for this fixture path. swarfr was not rerun on tokio.
+
+## 7. Every item: known approach or novel
+
+| Item | Verdict | Why |
+| --- | --- | --- |
+| `incremental=false`, `debug=0`/`line-tables-only`, `split-debuginfo`, `profile` settings | **Known, violates** | standard Cargo config |
+| `cargo clean -p`, `cargo-sweep`, unit-dir pruning, `cargo clean gc -Zgc` | **Known, violates** | cleanup / pruning |
+| separate `CARGO_TARGET_DIR`, nightly `build-dir` | **Known, violates** | standard Cargo config |
+| `sccache`, `-Zchecksum-freshness` | **Known, violates** | caching / existing Cargo flag |
+| Cranelift backend | **Known, violates** | backend swap |
+| swarfr compress/dedupe | **Known, violates** | post-hoc compaction (Ivan's own tool) |
+| `rustc-slim` stale-`.o` deletion | **Known, violates** | cleanup |
+| `rustc-slim` content-hash reuse | Close to **known** | sccache-style output cache, only per unit and local |
+| E (collapse `.d` files) | **Novel**, not worth building | `.d` is 0.03–0.37% of `target/` (see below) |
+| D (content-addressed generations in Cargo's fingerprint) | **Novel**, measured | not cleanup, no flag, no backend swap; closest known idea is checksum freshness, which does not help |
+| A, B, C | **Novel**, not built | section 9 |
+
+**E, measured honestly.** Disk blocks by file type in the final `target/` of each run: toggle baseline 1217 files, `.d` 2 files = 8 KiB = **0.03%**, `.rcgu.o` 1160 files = **83.4%**; forward-edit baseline: `.d` 26 files = 144 KiB = **0.19%**, `.o` 3144 files = 43.2%; `incremental=false`: `.d` 0.37%, `.o` 4.8%. Cargo’s own fingerprint files are 0.2–1.2% (120 files, 480 KiB in the forward run). Collapsing the `.d` files into one store cannot change growth by more than a fraction of a percent, and Cargo reads every unit's dep-info for freshness, so the wrapper would also have to keep serving it. **E does not help; not built.**
+
+## 8. Pending
+
+Not done, by priority change: D deep check was done first as asked. Still pending: B, C and A prototypes, the combinations A+B, A+C, B+C, A+B+C (and D with them), and the wrapper/sccache/nightly/swarfr rows on tokio. Ivan has not picked which of A/B/C to build first.
+
+## 9. Novel directions (sketches, nothing built)
+
+Pointers are to rust-lang/rust and cargo at the commits named above; line numbers drift, names do not.
+
+**(A) Virtual target filesystem** (one generation per output slot).
+- *Idea:* cargo and rustc write normally; the filesystem maps a unit's `<crate>[-extra].<cgu>.<session>.rcgu.o` to a slot `<crate>.<cgu>` (the session token stripped). Writing a new session replaces the slot; stale outputs never exist. Optional content dedupe with APFS `clonefile`.
+- *Where:* naming is `OutputFilenames::temp_path_ext_for_cgu` (`rustc_session/src/config.rs`), `invocation_temp` from `rustc_interface/src/util.rs::build_output_filenames`; objects are hard-linked from the incremental dir by `rustc_incremental::persist::work_product`; Cargo hard-links and renames in `src/compiler/mod.rs` (`link_targets`, the `rustc()` work closure) and takes `flock` locks in the layout (`src/compiler/layout.rs`).
+- *Feasibility:* **blocked on this Mac under the stated rules.** FUSE needs macFUSE (a system extension); an NFS loopback server needs a server crate (new crate) or a hand-written NFSv3/v4 server (large); File Provider is for cloud sync, not a general POSIX FS. In a Lima VM FUSE is possible (libfuse C, or the `fuser` crate, which needs approval); platform differs (Linux, different linker, no APFS clones).
+- *Risks:* hard links and rename semantics, mtime semantics that Cargo's freshness depends on, `flock`, `fsync`, 3–10× metadata latency, debugger paths.
+
+**(B) Custom rustc driver emitting codegen units into fixed-name slots.**
+- *Idea:* the random `invocation_temp` is the only thing that makes object names unique, and it exists only with incremental on. A driver that builds the same `OutputFilenames` with `invocation_temp = None` (the constructor `OutputFilenames::new` takes it as an argument) writes `<crate>.<cgu>.rcgu.o` in place, so no superseded names exist; optionally skip re-emitting unchanged CGUs by comparing work-product hashes.
+- *Where:* `rustc_driver::Callbacks::config` (`rustc_driver_impl/src/lib.rs`) to set `override_queries` on `output_filenames` (`rustc_interface/src/interface.rs::Config`); `rustc_codegen_ssa/src/back/write.rs` (`start_executing_work`, `copy_all_cgu_workproducts_to_incr_comp_cache_dir`, `execute_copy_from_cache_work_item`) for emission and the incremental hard links; `rustc_incremental::persist::work_product`.
+- *Feasibility:* **medium-high.** std-free of external crates (rustc crates come from the sysroot), but it needs `#![feature(rustc_private)]`, the `rustc-dev` component and a nightly (or `RUSTC_BOOTSTRAP=1`) pinned to the exact rustc it drives, so it cannot be a stable-1.100 wrapper. Unknown to verify first: whether `link_or_copy` of a work product onto an existing name replaces it atomically while a linker still holds the old one.
+- *Risks:* rustc-internal API churn every nightly; in-place overwrite races between parallel CGU writers and the linker; debug-map consistency.
+
+**(C) Persistent test host with hot-patched test code.**
+- *Idea:* one stable test binary per crate; each edit compiles only the changed test code as a dylib and loads it (new file name per generation, old image unloaded and then deleted by the host), subsecond-style, instead of relinking a new test binary.
+- *Where:* `library/test/src/lib.rs` (`test_main`, `test_main_static`) and `rustc_builtin_macros/src/test_harness.rs` (generates `main` that calls it) for the harness; Cargo `CompileMode::Test` units and `--message-format=json` to find outputs; the dylib needs `-C prefer-dynamic` and the same rustc.
+- *Feasibility:* **medium for lib unit tests of one crate, low for integration tests and generics across the boundary.**
+- *Risks:* Rust has no stable ABI; statics, TLS and `dlclose`; macOS dyld caches by path; tests that rely on process-wide state; the host must track and delete superseded dylibs, so disk growth is moved, not removed.
+
+**Combinations (planned protocol, not run).** Same toggle scenario and metrics, one table and chart with the individual runs. Expected compatibility, to be confirmed by measurement:
+- **B + D:** compatible in principle. D already avoids running rustc on reverts; B would shrink what a *first* build of a state leaves behind. D's restore copies the out dir, so the in-place names help it.
+- **A + D:** A makes D's store and the out dir the same virtual slot space; the benefit overlaps (both remove superseded generations), likely redundant.
+- **A + B:** largely redundant (both give fixed-name slots), A also covers Cargo's own files.
+- **C + anything:** C bypasses relinking and target growth for tests at the source, so B and D matter only for non-test units; with C active, B's slots would apply only to the dependency crates.
+- Best combination, and the comparison against the known baselines, will be named only after measurement. Platform note for any run involving A: Lima VM (Linux), so absolute numbers are not comparable with the Mac rows.
+
+
+## What to use, in order, for this pain (known approaches; see section 4 for the novel one)
 
 1. **On stable 1.100:** `incremental = false` for test-heavy loops, or a dedicated `CARGO_TARGET_DIR` for test runs that you can delete, or `cargo clean -p <crate>` when you can afford the rebuild. Those are the only measured levers that actually stop the `*.o` growth.
 2. **`debug = "line-tables-only"`** (and `debug = 0` on deps) shrinks the starting `target/` and `incremental/`, but does not stop the file pile-up while incremental is on.
@@ -112,6 +279,11 @@ What Cranelift **does not** do:
 export PATH="/opt/homebrew/bin:$PATH"
 python3 cargo-target-slim/scripts/run_bench.py
 python3 cargo-target-slim/scripts/run_toggle_bench.py
+python3 cargo-target-slim/scripts/run_bench.py wrapper          # needs rustc-slim built into ~/Grok/cargo-target-slim-exp/slim-bin
+python3 cargo-target-slim/scripts/run_toggle_bench.py wrapper
+python3 cargo-target-slim/scripts/run_d_bench.py stock checksum patched patched_checksum   # needs cargo-d-bin/cargo-patched
+python3 cargo-target-slim/scripts/run_d_bench.py workspace stock patched
+python3 cargo-target-slim/scripts/run_large_bench.py probe && python3 cargo-target-slim/scripts/run_large_bench.py run tokio
 ```
 
 `run_toggle_bench.py` appends and does not wipe `results.csv`.

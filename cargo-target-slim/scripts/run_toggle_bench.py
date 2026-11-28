@@ -272,7 +272,9 @@ def cargo_test_measured(
         compiling, fresh = count_compile_lines(out)
         if proc.returncode != 0:
             log(f"cargo test retry failed rc={proc.returncode}\n{out[-3000:]}")
-    note = f"rc={proc.returncode}"
+    passed = sum(int(m) for m in re.findall(r"(\d+) passed", out))
+    failed = sum(int(m) for m in re.findall(r"(\d+) failed", out))
+    note = f"rc={proc.returncode} passed={passed} failed={failed}"
     tail = [ln.strip() for ln in out.splitlines() if ln.strip()]
     if tail:
         note += " " + tail[-1][:180]
@@ -371,8 +373,17 @@ def make_env(kind: str, target_dir: Path, build_dir: Path, sccache_dir: Path) ->
         env["SCCACHE_CACHE_SIZE"] = "10G"
     if kind == "incremental_false":
         env["CARGO_INCREMENTAL"] = "0"
+    rb.apply_wrapper_env(kind, f"toggle_{kind}", env)
     return env
 
+
+WRAPPER_VARIANTS: list[tuple[str, str]] = [
+    ("togglew_baseline", "separate_target"),
+    ("togglew_incremental_false", "incremental_false"),
+    ("togglew_clean_p", "clean_p"),
+    ("togglew_wrap_clean", "wrap_clean"),
+    ("togglew_wrap_reuse", "wrap_reuse"),
+]
 
 VARIANTS: list[tuple[str, str]] = [
     # name, kind
@@ -646,10 +657,12 @@ def main() -> int:
     rb.update_peak(usage["total"])
     rb.cap_log("check", usage, estimate=0, projected=usage["total"], action="toggle bench start", variant="", iteration=None)
 
-    smoke_cranelift()
+    wrapper_mode = "wrapper" in sys.argv[1:]
+    if not wrapper_mode:
+        smoke_cranelift()
 
     last_growth = 8 * 1024 * 1024
-    for name, kind in VARIANTS:
+    for name, kind in WRAPPER_VARIANTS if wrapper_mode else VARIANTS:
         try:
             last_growth = run_variant(name, kind, last_growth)
         except SystemExit as exc:
@@ -659,12 +672,12 @@ def main() -> int:
     usage = rb.experiment_usage()
     rb.update_peak(usage["total"])
     rb.cap_log("check", usage, estimate=0, projected=usage["total"], action="toggle bench finished", variant="", iteration=None)
-    write_peak(None)
+    write_peak(None, "wrapper toggle" if wrapper_mode else "toggle+cranelift")
     log(f"toggle+cranelift done peak={rb.peak_experiment_bytes} final={usage}")
     return 0
 
 
-def write_peak(stopped: str | None) -> None:
+def write_peak(stopped: str | None, phase: str = "toggle+cranelift") -> None:
     usage = rb.experiment_usage()
     summary = {
         "peak_experiment_bytes": rb.peak_experiment_bytes,
@@ -674,9 +687,10 @@ def write_peak(stopped: str | None) -> None:
         "cap_bytes": rb.CAP_BYTES,
         "registry_baseline_bytes": rb.registry_baseline,
         "stopped": stopped,
-        "phase": "toggle+cranelift",
+        "phase": phase,
     }
-    for dest in (rb.RESULTS_DIR / "peak-toggle.json", rb.EXP_ROOT / "peak-toggle.json", rb.RESULTS_DIR / "peak.json"):
+    toggle_name = "peak-wrapper-toggle.json" if phase.startswith("wrapper") else "peak-toggle.json"
+    for dest in (rb.RESULTS_DIR / toggle_name, rb.EXP_ROOT / toggle_name):
         # Do not overwrite the first-run peak.json with a smaller number; write peak-toggle
         # and only update peak.json if this peak is higher or dest is peak-toggle.
         if dest.name == "peak.json" and dest.exists():
