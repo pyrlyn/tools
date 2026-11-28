@@ -163,6 +163,31 @@ The 3.4 new paths per edit step average a single event: the first edit (cycle 1)
 - Debug info: restored binaries reference `.o` files by name, same as any build with `split-debuginfo=unpacked`.
 - A patched Cargo has to be rebased on every release.
 
+## 4b. D with a bounded generation store (100 MB soft bar, target + store together)
+
+**Patch change** (`cargo-slim-d/slim-d.patch`, `slim_d` module). The store now has a byte budget and global LRU eviction. Named constants: `FOOTPRINT_CAP_BYTES = 100_000_000`, `UNIT_GENERATIONS_KEEP = 4`, `CURRENT_FILE`, `COMPLETE_FILE`, `EVENTS_FILE`. Budget = `CARGO_SLIM_D_STORE_MAX_BYTES` if set, otherwise `FOOTPRINT_CAP_BYTES` minus the live `target/` size at store time. After every store, generations are evicted least-recently-*used* first (the clock is the `COMPLETE` mtime, bumped on every restore). A unit's `CURRENT` generation (the one that matches the live outputs) is never evicted; if only current generations remain, the store reports `over-budget-current-only` and stays over budget. `CARGO_SLIM_D_UNIT_KEEP` overrides the per-unit history (set to 1000 below so that only the byte budget enforces). Every store/restore/evict is appended to `<store>/EVENTS.log`.
+
+**Harness.** `scripts/run_d_cap_bench.py` (summary: `scripts/summarize_d_cap.py`, rows: [d-cap-results.csv](d-cap-results.csv)). Size = `target/` + store after every step. Scenarios: *toggle* = the 81-test fixture, edit(B) -> revert(A) x 20; *noise* = the same plus a unique edit N_k and a revert to A each cycle, so new generations appear every cycle and a cap can actually bite; *ws* = the 3-crate workspace, `core` toggled between two states. "Reuse step" = a step whose content was built before; hit = zero rustc invocations.
+
+| Run | final total | peak total | <= 100 MB | target / store (final) | evictions (budget) | reuse steps with 0 rustc | rustc on reuse steps | tests | A binary SHA == original |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| toggle, default budget | 6.55 MB | 6.55 MB | yes | 4.09 / 2.46 MB | 0 | **39/39** | 0 | 81/81 every step | 41/41 |
+| toggle + noise, unbounded store | 34.39 MB | 34.39 MB | yes | 7.34 / 27.05 MB | 0 | 59/59 | 0 | ok | 61/61 |
+| toggle + noise, budget 3.7 MB | **11.03 MB** | 11.03 MB | yes | 7.34 / 3.69 MB | **38** | **59/59** | 0 | ok | 61/61 |
+| ws, default budget | 95.35 MB | 95.35 MB | yes | 45.03 / 50.32 MB | 0 | 38/39 | 7 (cycle 1 only) | 7/7 every step | n/a (names equal) |
+| ws + noise, unbounded store | 237.51 MB | 237.51 MB | **no** | 47.58 / 189.94 MB | 0 | 58/59 | 7 (cycle 1 only) | ok | n/a |
+| ws + noise, budget 52 MB | 100.43 MB | 100.43 MB | marginally over (+0.4%) | 47.57 / 52.86 MB | **177** | **58/59** | 7 (cycle 1 only) | ok | n/a |
+| ws + noise, derived budget (100 MB - live target) | 90.90 MB | 96.72 MB | yes | 53.17 / 37.73 MB | 594 | **10/59** | **405** | ok | n/a |
+
+**What enforced the size.**
+- Toggle fixture without noise: **D alone**. Only two content states exist, so the store holds 2 generations x 2 units and never reaches any budget (0 evictions). Peak total 6.55 MB, 93% under the bar.
+- Toggle + noise: **eviction**. Unbounded the store grows 1.15 MB per cycle (27 MB at cycle 20); with a 3.7 MB budget it stays at 3.69 MB with 38 evictions, and the A<->B hit rate stays **100% (59/59, 0 rustc runs on every reuse step)**, because A and B are the most recently *used* generations and only the stale noise generations are evicted. All A binaries stay byte-identical to the first build.
+- Workspace: D alone gives 95.35 MB (under the bar, but the store is bigger than the target). With noise the unbounded store reaches 190 MB; a 52 MB budget (just above the two toggled generations, 50.3 MB) evicts 177 noise generations, keeps a 100% hit rate from cycle 2 on, and lands at 100.43 MB because `target/` itself grows 45.0 -> 47.6 MB from the noise edits (D does not delete the objects of generations that were *new*). That is slightly over the soft bar; smaller is only possible by making generations smaller, not by evicting more.
+
+**A budget that is too small breaks reuse, and the derived default does that on the workspace.** `FOOTPRINT_CAP_BYTES - live target` is about 52 MB at the start but shrinks as the target grows (53 MB at the end), which is below two workspace generations, so A or B is evicted before it is reused: reuse hits fall to **10/59** and rustc runs on reuse steps rise to 405 (every step rebuilds the 9 dependent units). Size ends at 90.9 MB (peak 96.7 MB), so the bar holds but the speed gain is lost. The budget is a tunable, not a guarantee: it has to be at least the size of the generations the user toggles between. It works for the small fixture because two generations are 2.3 MB.
+
+**Cold-start miss.** In the workspace the first revert (cycle 1) runs rustc 7 times (the dependents of `core` have no stored key for state A yet); from cycle 2 on every reuse step runs 0 rustc. Not fixed here.
+
 ## 5. Wrapper that deletes stale outputs (`rustc-slim`), known-approach baseline
 
 Source: `rustc-slim/` (std only, 7 unit tests, clippy clean), documented in `rustc-slim/README.md` with the correctness and parallel-build risks and a table of Cargo code a patch would touch. It parses `--crate-name`, `--out-dir`, `-C extra-filename`, `-C incremental`, `--emit`, `--extern`, runs rustc, and after a successful compile unlinks the unit's `*.rcgu.o` files that existed before and were not rewritten. An optional content-hash cache reuses outputs.

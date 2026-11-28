@@ -99,3 +99,8 @@ and does not wipe the first `results.csv`. See [results/REPORT.md](results/REPOR
 - `scripts/run_d_bench.py`: toggle scenario with a counting wrapper, fingerprint logs and before/after snapshot diffs.
 - `scripts/run_large_bench.py`: full build + tests of a cloned project (tokio/ripgrep) under several settings, with in-flight cap enforcement.
 - Results and analysis: `results/REPORT.md` (section 7 labels every approach known or novel).
+
+## Round 3: bounded generation store, B/C scaffolding
+
+- `scripts/run_d_cap_bench.py`, `scripts/summarize_d_cap.py`, `results/d-cap-results.csv`: D with a bounded LRU store, target + store counted together (REPORT.md section 4b).
+- `rustc-slim-driver/` (approach B) and `test-host/` (approach C): **compiled and smoke-tested only, not benchmarked.** The driver replaces `OutputFilenames` in `after_expansion` with a copy that has no `invocation_temp`; the host `dlopen()`s a test dylib built with `-C link-arg=-dynamiclib`. `scripts/run_bsc_bench.py` is the (never completed) harness for B, C and the D combinations.

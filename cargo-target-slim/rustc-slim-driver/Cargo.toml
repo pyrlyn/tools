@@ -1,0 +1,13 @@
+[package]
+name = "rustc-slim-driver"
+version = "0.1.0"
+edition = "2021"
+description = "Research prototype (approach B): a rustc driver that drops invocation_temp from temp object names"
+publish = false
+
+[dependencies]
+# Intentionally empty: only the compiler's own crates via #![feature(rustc_private)].
+
+[[bin]]
+name = "rustc-slim-driver"
+path = "src/main.rs"
