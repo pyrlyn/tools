@@ -1,7 +1,32 @@
 # RESULTS: smallest and fastest `target/` for an edit-revert test loop
 
 <!-- SUMMARY_BEGIN -->
-**Status: in progress.** The summary is filled in at the end of the run.
+**Status: finished (plateau rule: a clear best under 100 MB and faster than the baseline exists; rounds R5-R7 of
+combinations improved the best ws score by only 9%).** Baseline `stock` = Cargo 1.100 default: toggle 10.16 MB /
+0.834 s per cycle, ws 49.86 MB / 2.772 s; stock is *not* byte-identical after rollback (score uses it as the
+denominator only). Score = peak size ratio x mean cycle time ratio, lower is better.
+
+| best | toggle MB / s / score | ws MB / s / score | toggle_noise | ws_noise | identical |
+| --- | --- | --- | --- | --- | --- |
+| **`d2nn_inc0_debug0`** (D2 on nightly Cargo + incremental off + debug 0) | 2.31 / 0.318 / **0.087** | 32.05 / 1.267 / **0.294** | 4.56 / 0.824 / 0.113 | 44.45 / 2.831 / 0.407 | yes |
+| `d2nn` (D2 on nightly Cargo, default profile) | 4.83 / 0.322 / 0.183 | 39.28 / 1.306 / 0.371 | 7.32 / 0.812 / 0.180 | 53.11 / 3.020 / 0.519 | yes |
+| `d2` (D2 on Cargo 1.100, default profile) | 5.39 / 0.351 / 0.223 | 52.66 / 1.340 / 0.511 | 11.11 / 0.857 / 0.288 | 69.26 / 3.191 / 0.715 | yes |
+| known only: `n_cl_inc0_debug0` (nightly Cranelift, incremental off, debug 0) | 1.20 / 0.632 / 0.090 | 26.31 / 1.695 / 0.323 | 1.20 / 1.348 / **0.049** | 26.31 / 3.776 / **0.321** | yes |
+
+- **D2 (novel: hard-linked, content-addressed unit generations in Cargo) halves the time of the edit-revert loop**
+  (ws 2.77 s -> 1.27-1.34 s, toggle 0.83 -> 0.32 s; 0 rustc runs on a revert) and makes every rollback
+  byte-identical. All tests passed in every step of every run.
+- **Size: D2 alone does not shrink `target/`**; it holds non-live generations (bounded, 64 MB budget by default).
+  The size wins come from nightly Cargo's `-Zembed-metadata=no` (ws 49.9 -> 31.7 MB) and from turning off
+  incremental/debuginfo (known). Combined, everything stays under the 100 MB bar (max 69 MB, `d2` ws_noise).
+- **Honest ranking:** on the pure edit-revert scenarios `d2nn_inc0_debug0` has the best score; with a never-seen
+  edit in every cycle (noise scenarios) the known `n_cl_inc0_debug0` / `n_llvm_inc0` win on score because they
+  keep `target/` at 1-27 MB, while D2 is still 1.3-1.6x faster per cycle.
+- **Cranelift** (best: `n_cl_inc0_debug0`) is not faster than LLVM on these fixtures (`n_cl` ws 2.85 s vs `n_llvm`
+  2.77 s) and adds no size win; with D2 it is slightly worse than LLVM. Panics abort on macOS (see "Cranelift").
+- **B** (driver with fixed temp names) makes LLVM/Cranelift rebuilds byte-identical and ~30% faster through the
+  macOS exec cache (`n_b` ws 1.94 s vs `n_llvm` 2.77 s); on top of D2 it adds nothing (reverts do not compile).
+  **C** was discarded (slower). Rerun: section "How to rerun".
 <!-- SUMMARY_END -->
 
 ## Criteria and scoring
@@ -52,6 +77,13 @@ equals rustc runs).
 | `n_b` | nightly + approach B (`rustc-slim-driver` as `RUSTC_WRAPPER`) |
 | `d2n`, `d2n_b` | D2 (Cargo 1.100 patched) driving the nightly rustc, without / with B |
 | `n_cl*` | nightly Cargo + Cranelift, settings sweep (section "Cranelift") |
+| `d2_inc0`, `d2_rel_inc0` | D2 (debug / release Cargo build) + `CARGO_INCREMENTAL=0` (incremental off is **known**) |
+| `d2nn`, `d2nn_b` | **D2 ported to nightly Cargo** (`cargo-slim-d/slim-d2-nightly.patch`, Cargo `ae8f06eb4`, built with `CFG_RELEASE_CHANNEL=nightly` so `-Zembed-metadata=no` is on) + nightly rustc, without / with B |
+| `d2nn_inc0` | `d2nn` + incremental off |
+| `d2nn_cl`, `d2nn_cl_b`, `d2nn_cl_inc0` | `d2nn` with Cranelift for the dev profile; + B; + incremental off |
+| `n_cl_inc0_debug0`, `n_cl_inc0_cgu1`, `n_cl_b` | Cranelift combinations (all **known** settings except B) |
+| `d2nn_inc0_debug0`, `d2nn_cl_inc0_debug0` | `d2nn` + incremental off + `debug = 0`, LLVM / Cranelift (best combination) |
+| `n_llvm_inc0`, `n_llvm_debug0` | nightly LLVM with incremental off / `debug = 0` (**known**) |
 
 ## Tables (all variants)
 
@@ -61,49 +93,113 @@ equals rustc runs).
 
 | variant | final MB | peak MB | target / store MB (final) | test bin MB | edit s | revert s | cycle s | rustc units edit / revert | reuse hits | tests | identical after rollback | size ratio | time ratio | score | good |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| `n_b` | 3.52 | 3.53 | 3.52 / 0.00 | 1.16 | 0.335 | 0.324 | 0.659 | 40 / 40 | 0/39 | pass | yes | 0.348 | 0.681 | 0.2366 | good |
-| `d2n` | 5.14 | 5.14 | 3.84 / 2.49 | 1.16 | 0.244 | 0.230 | 0.474 | 2 / 0 | 39/39 | pass | yes | 0.506 | 0.490 | 0.2480 | good |
-| `d2_rel` | 5.39 | 5.39 | 4.09 / 2.47 | 1.15 | 0.241 | 0.227 | 0.468 | 2 / 0 | 39/39 | pass | yes | 0.530 | 0.483 | 0.2564 | good |
-| `d2` | 5.39 | 5.39 | 4.09 / 2.47 | 1.15 | 0.245 | 0.235 | 0.480 | 2 / 0 | 39/39 | pass | yes | 0.530 | 0.496 | 0.2629 | good |
-| `d2n_b` | 5.00 | 5.00 | 3.69 / 2.49 | 1.16 | 0.316 | 0.298 | 0.614 | 2 / 0 | 39/39 | pass | yes | 0.492 | 0.634 | 0.3120 | good |
-| `d` | 6.55 | 6.55 | 4.09 / 2.46 | 1.15 | 0.273 | 0.264 | 0.537 | 2 / 0 | 39/39 | pass | yes | 0.645 | 0.555 | 0.3579 | good |
-| `n_llvm` | 3.52 | 3.53 | 3.52 / 0.00 | 1.16 | 0.406 | 0.419 | 0.825 | 40 / 40 | 0/39 | pass | no | 0.348 | 0.852 | invalid |  |
-| `stock` | 10.16 | 10.16 | 10.16 / 0.00 | 1.15 | 0.487 | 0.481 | 0.968 | 40 / 40 | 0/39 | pass | no | 1.000 | 1.000 | invalid |  |
-| `stock_rel` | 10.17 | 10.17 | 10.17 / 0.00 | 1.16 | 0.422 | 0.420 | 0.842 | 40 / 40 | 0/39 | pass | no | 1.001 | 0.870 | invalid |  |
+| `d2nn_inc0_debug0` | 2.31 | 2.31 | 1.11 / 2.26 | 1.05 | 0.167 | 0.150 | 0.318 | 2 / 0 | 39/39 | pass | yes | 0.227 | 0.381 | 0.0865 | good |
+| `n_cl_inc0_debug0` | 1.20 | 1.20 | 1.20 / 0.00 | 1.08 | 0.319 | 0.313 | 0.632 | 40 / 40 | 0/39 | pass | yes | 0.118 | 0.758 | 0.0895 | good |
+| `d2nn_cl_inc0_debug0` | 2.53 | 2.53 | 1.20 / 2.43 | 1.08 | 0.168 | 0.151 | 0.319 | 2 / 0 | 39/39 | pass | yes | 0.249 | 0.382 | 0.0953 | good |
+| `d2nn_inc0` | 2.73 | 2.73 | 1.44 / 2.46 | 1.15 | 0.171 | 0.149 | 0.320 | 2 / 0 | 39/39 | pass | yes | 0.269 | 0.384 | 0.1032 | good |
+| `n_llvm_inc0` | 1.44 | 1.44 | 1.44 / 0.00 | 1.15 | 0.307 | 0.303 | 0.610 | 40 / 40 | 0/39 | pass | yes | 0.141 | 0.731 | 0.1035 | good |
+| `n_cl_inc0` | 1.48 | 1.48 | 1.48 / 0.00 | 1.19 | 0.303 | 0.295 | 0.598 | 40 / 40 | 0/39 | pass | yes | 0.146 | 0.717 | 0.1046 | good |
+| `d2_rel_inc0` | 2.82 | 2.82 | 1.53 / 2.46 | 1.15 | 0.166 | 0.148 | 0.314 | 2 / 0 | 39/39 | pass | yes | 0.278 | 0.376 | 0.1046 | good |
+| `n_cl_inc0_cgu1` | 1.48 | 1.48 | 1.48 / 0.00 | 1.19 | 0.303 | 0.295 | 0.598 | 40 / 40 | 0/39 | pass | yes | 0.146 | 0.717 | 0.1046 | good |
+| `d2_inc0` | 2.82 | 2.82 | 1.53 / 2.46 | 1.15 | 0.177 | 0.155 | 0.331 | 2 / 0 | 39/39 | pass | yes | 0.278 | 0.397 | 0.1102 | good |
+| `d2nn_cl_inc0` | 2.93 | 2.93 | 1.48 / 2.66 | 1.19 | 0.171 | 0.152 | 0.324 | 2 / 0 | 39/39 | pass | yes | 0.288 | 0.388 | 0.1120 | good |
+| `d2nn_b` | 4.83 | 4.83 | 3.52 / 2.48 | 1.16 | 0.171 | 0.150 | 0.321 | 2 / 0 | 39/39 | pass | yes | 0.475 | 0.385 | 0.1828 | good |
+| `d2nn` | 4.83 | 4.83 | 3.52 / 2.48 | 1.16 | 0.173 | 0.149 | 0.322 | 2 / 0 | 39/39 | pass | yes | 0.475 | 0.386 | 0.1833 | good |
+| `d2nn_cl` | 4.94 | 4.94 | 3.49 / 2.67 | 1.20 | 0.169 | 0.152 | 0.321 | 2 / 0 | 39/39 | pass | yes | 0.486 | 0.385 | 0.1871 | good |
+| `d2nn_cl_b` | 4.94 | 4.94 | 3.49 / 2.67 | 1.20 | 0.171 | 0.152 | 0.323 | 2 / 0 | 39/39 | pass | yes | 0.486 | 0.387 | 0.1883 | good |
+| `d2n_b` | 5.00 | 5.00 | 3.69 / 2.49 | 1.16 | 0.174 | 0.157 | 0.332 | 2 / 0 | 39/39 | pass | yes | 0.492 | 0.398 | 0.1959 | good |
+| `d2_rel` | 5.39 | 5.39 | 4.09 / 2.47 | 1.15 | 0.164 | 0.148 | 0.312 | 2 / 0 | 39/39 | pass | yes | 0.530 | 0.374 | 0.1984 | good |
+| `d2n` | 5.15 | 5.15 | 3.84 / 2.49 | 1.16 | 0.173 | 0.156 | 0.329 | 2 / 0 | 39/39 | pass | yes | 0.507 | 0.394 | 0.1999 | good |
+| `d2` | 5.39 | 5.39 | 4.09 / 2.47 | 1.15 | 0.185 | 0.166 | 0.351 | 2 / 0 | 39/39 | pass | yes | 0.530 | 0.421 | 0.2232 | good |
+| `n_llvm_debug0` | 3.27 | 3.27 | 3.27 / 0.00 | 1.05 | 0.326 | 0.321 | 0.646 | 40 / 40 | 0/39 | pass | yes | 0.322 | 0.775 | 0.2491 | good |
+| `n_cl_debug0` | 3.34 | 3.34 | 3.34 / 0.00 | 1.08 | 0.326 | 0.319 | 0.645 | 40 / 40 | 0/39 | pass | yes | 0.329 | 0.773 | 0.2544 | good |
+| `n_cl_b` | 3.49 | 3.49 | 3.49 / 0.00 | 1.20 | 0.335 | 0.325 | 0.661 | 40 / 40 | 0/39 | pass | yes | 0.343 | 0.793 | 0.2722 | good |
+| `n_b` | 3.52 | 3.53 | 3.52 / 0.00 | 1.16 | 0.335 | 0.327 | 0.662 | 40 / 40 | 0/39 | pass | yes | 0.347 | 0.794 | 0.2758 | good |
+| `d` | 6.56 | 6.56 | 4.10 / 2.46 | 1.15 | 0.202 | 0.199 | 0.401 | 2 / 0 | 39/39 | pass | yes | 0.645 | 0.481 | 0.3103 | good |
+| `n_cl_cgu1` | 3.35 | 3.35 | 3.35 / 0.00 | 1.19 | 0.410 | 0.401 | 0.811 | 40 / 40 | 0/39 | pass | no | 0.330 | 0.972 | invalid |  |
+| `n_cl_o1` | 3.36 | 3.36 | 3.36 / 0.00 | 1.20 | 0.398 | 0.408 | 0.807 | 40 / 40 | 0/39 | pass | no | 0.331 | 0.968 | invalid |  |
+| `n_cl_os` | 3.36 | 3.36 | 3.36 / 0.00 | 1.20 | 0.397 | 0.401 | 0.798 | 40 / 40 | 0/39 | pass | no | 0.331 | 0.957 | invalid |  |
+| `n_cl_o2` | 3.40 | 3.40 | 3.40 / 0.00 | 1.20 | 0.399 | 0.396 | 0.795 | 40 / 40 | 0/39 | pass | no | 0.335 | 0.953 | invalid |  |
+| `n_cl_cgu16` | 3.45 | 3.45 | 3.45 / 0.00 | 1.20 | 0.401 | 0.408 | 0.809 | 40 / 40 | 0/39 | pass | no | 0.340 | 0.970 | invalid |  |
+| `n_cl` | 3.49 | 3.49 | 3.49 / 0.00 | 1.20 | 0.435 | 0.430 | 0.865 | 40 / 40 | 0/39 | pass | no | 0.343 | 1.037 | invalid |  |
+| `n_cl_deps_llvm` | 3.49 | 3.49 | 3.49 / 0.00 | 1.20 | 0.420 | 0.419 | 0.839 | 40 / 40 | 0/39 | pass | no | 0.343 | 1.006 | invalid |  |
+| `n_cl_debug_lt` | 3.49 | 3.49 | 3.49 / 0.00 | 1.20 | 0.408 | 0.413 | 0.821 | 40 / 40 | 0/39 | pass | no | 0.343 | 0.984 | invalid |  |
+| `n_cl_split_off` | 3.49 | 3.49 | 3.49 / 0.00 | 1.20 | 0.413 | 0.415 | 0.828 | 40 / 40 | 0/39 | pass | no | 0.343 | 0.993 | invalid |  |
+| `n_llvm` | 3.52 | 3.53 | 3.52 / 0.00 | 1.16 | 0.407 | 0.416 | 0.823 | 40 / 40 | 0/39 | pass | no | 0.347 | 0.987 | invalid |  |
+| `stock` | 10.16 | 10.16 | 10.16 / 0.00 | 1.15 | 0.418 | 0.417 | 0.834 | 40 / 40 | 0/39 | pass | no | 1.000 | 1.000 | invalid |  |
+| `stock_rel` | 10.17 | 10.17 | 10.17 / 0.00 | 1.16 | 0.411 | 0.412 | 0.823 | 40 / 40 | 0/39 | pass | no | 1.000 | 0.987 | invalid |  |
 
 #### ws: 3-crate workspace, 20 x (state 2, revert to state 1)
 
 | variant | final MB | peak MB | target / store MB (final) | test bin MB | edit s | revert s | cycle s | rustc units edit / revert | reuse hits | tests | identical after rollback | size ratio | time ratio | score | good |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| `n_b` | 31.66 | 31.66 | 31.66 / 0.00 | 1.23 | 0.963 | 0.942 | 1.906 | 180 / 180 | 0/39 | pass | yes | 0.635 | 0.648 | 0.4112 | good |
-| `d2n` | 49.00 | 49.00 | 41.24 / 41.04 | 1.25 | 0.776 | 0.729 | 1.505 | 9 / 0 | 39/39 | pass | yes | 0.983 | 0.511 | 0.5026 | good |
-| `d2_rel` | 52.65 | 52.65 | 44.95 / 44.71 | 1.25 | 0.740 | 0.685 | 1.424 | 9 / 0 | 39/39 | pass | yes | 1.056 | 0.484 | 0.5110 | good |
-| `d2` | 52.65 | 52.65 | 44.95 / 44.71 | 1.25 | 0.762 | 0.713 | 1.475 | 9 / 0 | 39/39 | pass | yes | 1.056 | 0.501 | 0.5293 | good |
-| `d2n_b` | 48.88 | 48.88 | 41.12 / 41.04 | 1.25 | 0.851 | 0.796 | 1.647 | 9 / 0 | 39/39 | pass | yes | 0.980 | 0.560 | 0.5486 | good |
-| `n_llvm` | 31.66 | 31.66 | 31.66 / 0.00 | 1.23 | 1.380 | 1.379 | 2.759 | 180 / 180 | 0/39 | pass | no | 0.635 | 0.937 | invalid |  |
-| `stock` | 49.86 | 49.86 | 49.86 / 0.00 | 1.25 | 1.470 | 1.473 | 2.943 | 180 / 180 | 0/39 | pass | no | 1.000 | 1.000 | invalid |  |
-| `stock_rel` | 49.86 | 49.86 | 49.86 / 0.00 | 1.25 | 1.405 | 1.380 | 2.785 | 180 / 180 | 0/39 | pass | no | 1.000 | 0.946 | invalid |  |
-| `d` | 95.35 | 95.35 | 45.03 / 50.32 | 1.25 | 0.937 | 0.950 | 1.887 | 9 / 7 | 38/39 | pass | no | 1.912 | 0.641 | invalid |  |
+| `d2nn_inc0_debug0` | 32.05 | 32.05 | 25.12 / 30.95 | 1.11 | 0.643 | 0.624 | 1.267 | 9 / 0 | 39/39 | pass | yes | 0.643 | 0.457 | 0.2938 | good |
+| `d2nn_cl_inc0_debug0` | 33.89 | 33.89 | 26.31 / 32.52 | 1.17 | 0.657 | 0.634 | 1.290 | 9 / 0 | 39/39 | pass | yes | 0.680 | 0.465 | 0.3163 | good |
+| `n_cl_inc0_debug0` | 26.31 | 26.31 | 26.31 / 0.00 | 1.17 | 0.853 | 0.841 | 1.695 | 180 / 180 | 0/39 | pass | yes | 0.528 | 0.611 | 0.3227 | good |
+| `d2nn_inc0` | 34.86 | 34.86 | 27.37 / 32.49 | 1.22 | 0.677 | 0.602 | 1.280 | 9 / 0 | 39/39 | pass | yes | 0.699 | 0.462 | 0.3228 | good |
+| `n_llvm_inc0` | 27.37 | 27.37 | 27.37 / 0.00 | 1.22 | 0.835 | 0.820 | 1.655 | 180 / 180 | 0/39 | pass | yes | 0.549 | 0.597 | 0.3278 | good |
+| `n_cl_inc0_cgu1` | 27.77 | 27.77 | 27.77 / 0.00 | 1.27 | 0.835 | 0.820 | 1.655 | 180 / 180 | 0/39 | pass | yes | 0.557 | 0.597 | 0.3326 | good |
+| `n_cl_inc0` | 27.87 | 27.87 | 27.87 / 0.00 | 1.29 | 0.840 | 0.810 | 1.650 | 180 / 180 | 0/39 | pass | yes | 0.559 | 0.595 | 0.3328 | good |
+| `d2nn_cl_inc0` | 36.04 | 36.04 | 27.87 / 33.80 | 1.29 | 0.667 | 0.630 | 1.297 | 9 / 0 | 39/39 | pass | yes | 0.723 | 0.468 | 0.3382 | good |
+| `d2nn_b` | 39.28 | 39.28 | 31.69 / 32.76 | 1.23 | 0.682 | 0.611 | 1.292 | 9 / 0 | 39/39 | pass | yes | 0.788 | 0.466 | 0.3672 | good |
+| `d2nn` | 39.28 | 39.28 | 31.69 / 32.76 | 1.23 | 0.672 | 0.634 | 1.306 | 9 / 0 | 39/39 | pass | yes | 0.788 | 0.471 | 0.3712 | good |
+| `n_llvm_debug0` | 29.00 | 29.00 | 29.00 / 0.00 | 1.11 | 0.903 | 0.882 | 1.784 | 180 / 180 | 0/39 | pass | yes | 0.582 | 0.644 | 0.3743 | good |
+| `d2nn_cl_b` | 39.86 | 39.86 | 31.63 / 34.01 | 1.29 | 0.682 | 0.635 | 1.317 | 9 / 0 | 39/39 | pass | yes | 0.799 | 0.475 | 0.3798 | good |
+| `d2nn_cl` | 39.86 | 39.86 | 31.63 / 34.01 | 1.29 | 0.688 | 0.630 | 1.318 | 9 / 0 | 39/39 | pass | yes | 0.799 | 0.475 | 0.3801 | good |
+| `n_cl_debug0` | 30.15 | 30.15 | 30.15 / 0.00 | 1.17 | 0.916 | 0.889 | 1.805 | 180 / 180 | 0/39 | pass | yes | 0.605 | 0.651 | 0.3938 | good |
+| `d2_rel_inc0` | 47.68 | 47.68 | 40.12 / 44.32 | 1.21 | 0.650 | 0.618 | 1.268 | 9 / 0 | 39/39 | pass | yes | 0.956 | 0.457 | 0.4374 | good |
+| `n_b` | 31.66 | 31.66 | 31.66 / 0.00 | 1.23 | 0.976 | 0.966 | 1.942 | 180 / 180 | 0/39 | pass | yes | 0.635 | 0.701 | 0.4448 | good |
+| `n_cl_b` | 31.59 | 31.59 | 31.59 / 0.00 | 1.29 | 0.999 | 0.972 | 1.971 | 180 / 180 | 0/39 | pass | yes | 0.634 | 0.711 | 0.4505 | good |
+| `d2_inc0` | 47.68 | 47.68 | 40.12 / 44.32 | 1.21 | 0.681 | 0.636 | 1.317 | 9 / 0 | 39/39 | pass | yes | 0.956 | 0.475 | 0.4543 | good |
+| `d2n` | 49.00 | 49.00 | 41.24 / 41.04 | 1.25 | 0.705 | 0.656 | 1.361 | 9 / 0 | 39/39 | pass | yes | 0.983 | 0.491 | 0.4826 | good |
+| `d2n_b` | 48.88 | 48.88 | 41.12 / 41.04 | 1.25 | 0.707 | 0.660 | 1.367 | 9 / 0 | 39/39 | pass | yes | 0.980 | 0.493 | 0.4835 | good |
+| `d2_rel` | 52.66 | 52.66 | 44.95 / 44.71 | 1.25 | 0.668 | 0.610 | 1.278 | 9 / 0 | 39/39 | pass | yes | 1.056 | 0.461 | 0.4869 | good |
+| `d2` | 52.66 | 52.66 | 44.95 / 44.71 | 1.25 | 0.699 | 0.641 | 1.340 | 9 / 0 | 39/39 | pass | yes | 1.056 | 0.483 | 0.5105 | good |
+| `n_cl_cgu1` | 30.86 | 30.86 | 30.86 / 0.00 | 1.27 | 1.355 | 1.357 | 2.712 | 180 / 180 | 0/39 | pass | no | 0.619 | 0.978 | invalid |  |
+| `n_cl_split_off` | 31.07 | 31.07 | 31.07 / 0.00 | 1.31 | 1.402 | 1.401 | 2.803 | 180 / 180 | 0/39 | pass | no | 0.623 | 1.011 | invalid |  |
+| `n_cl_o1` | 31.30 | 31.30 | 31.30 / 0.00 | 1.29 | 1.374 | 1.377 | 2.751 | 180 / 180 | 0/39 | pass | no | 0.628 | 0.992 | invalid |  |
+| `n_cl_os` | 31.30 | 31.30 | 31.30 / 0.00 | 1.29 | 1.379 | 1.380 | 2.759 | 180 / 180 | 0/39 | pass | no | 0.628 | 0.995 | invalid |  |
+| `n_cl_deps_llvm` | 31.35 | 31.35 | 31.35 / 0.00 | 1.27 | 1.398 | 1.399 | 2.797 | 180 / 180 | 0/39 | pass | no | 0.629 | 1.009 | invalid |  |
+| `n_cl` | 31.59 | 31.59 | 31.59 / 0.00 | 1.29 | 1.422 | 1.428 | 2.850 | 180 / 180 | 0/39 | pass | no | 0.634 | 1.028 | invalid |  |
+| `n_cl_debug_lt` | 31.59 | 31.59 | 31.59 / 0.00 | 1.29 | 1.397 | 1.403 | 2.801 | 180 / 180 | 0/39 | pass | no | 0.634 | 1.010 | invalid |  |
+| `n_llvm` | 31.66 | 31.66 | 31.66 / 0.00 | 1.23 | 1.388 | 1.385 | 2.774 | 180 / 180 | 0/39 | pass | no | 0.635 | 1.001 | invalid |  |
+| `n_cl_cgu16` | 31.91 | 31.91 | 31.91 / 0.00 | 1.31 | 1.373 | 1.383 | 2.756 | 180 / 180 | 0/39 | pass | no | 0.640 | 0.994 | invalid |  |
+| `n_cl_o2` | 32.36 | 32.36 | 32.36 / 0.00 | 1.28 | 1.385 | 1.395 | 2.780 | 180 / 180 | 0/39 | pass | no | 0.649 | 1.003 | invalid |  |
+| `stock` | 49.86 | 49.86 | 49.86 / 0.00 | 1.25 | 1.388 | 1.384 | 2.772 | 180 / 180 | 0/39 | pass | no | 1.000 | 1.000 | invalid |  |
+| `stock_rel` | 49.86 | 49.86 | 49.86 / 0.00 | 1.25 | 1.387 | 1.372 | 2.759 | 180 / 180 | 0/39 | pass | no | 1.000 | 0.995 | invalid |  |
+| `d` | 95.35 | 95.35 | 45.04 / 50.32 | 1.25 | 0.848 | 0.846 | 1.694 | 9 / 7 | 38/39 | pass | no | 1.912 | 0.611 | invalid |  |
 
 #### toggle_noise: toggle plus a never-seen edit and a revert per cycle (4 steps/cycle)
 
 | variant | final MB | peak MB | target / store MB (final) | test bin MB | edit s | revert s | cycle s | rustc units edit / revert | reuse hits | tests | identical after rollback | size ratio | time ratio | score | good |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| `d2_freshout` | 7.72 | 7.73 | 3.94 / 4.96 | 1.16 | 0.246 | 0.229 | 1.150 | 2 / 0 | 59/59 | pass | yes | 0.406 | 0.570 | 0.2315 | good |
-| `d2_keep3` | 9.89 | 9.89 | 7.34 / 3.73 | 1.16 | 0.246 | 0.231 | 1.143 | 2 / 0 | 59/59 | pass | yes | 0.520 | 0.566 | 0.2942 | good |
-| `d2` | 11.10 | 11.10 | 7.34 / 4.94 | 1.16 | 0.241 | 0.229 | 1.154 | 2 / 0 | 59/59 | pass | yes | 0.584 | 0.572 | 0.3336 | good |
-| `d` | 12.26 | 12.26 | 7.34 / 4.92 | 1.16 | 0.280 | 0.265 | 1.300 | 2 / 0 | 59/59 | pass | yes | 0.644 | 0.644 | 0.4149 | good |
-| `stock` | 19.03 | 19.03 | 19.03 / 0.00 | 1.16 | 0.486 | 0.484 | 2.019 | 40 / 40 | 0/59 | pass | no | 1.000 | 1.000 | invalid |  |
+| `n_cl_inc0_debug0` | 1.20 | 1.20 | 1.20 / 0.00 | 1.08 | 0.315 | 0.311 | 1.348 | 40 / 40 | 0/59 | pass | yes | 0.063 | 0.775 | 0.0489 | good |
+| `n_llvm_inc0` | 1.44 | 1.44 | 1.44 / 0.00 | 1.15 | 0.307 | 0.304 | 1.322 | 40 / 40 | 0/59 | pass | yes | 0.076 | 0.760 | 0.0574 | good |
+| `d2nn_inc0_debug0` | 4.56 | 4.56 | 1.11 / 4.51 | 1.05 | 0.162 | 0.150 | 0.824 | 2 / 0 | 59/59 | pass | yes | 0.240 | 0.474 | 0.1134 | good |
+| `d2nn_cl_inc0_debug0` | 4.96 | 4.96 | 1.20 / 4.85 | 1.08 | 0.163 | 0.151 | 0.823 | 2 / 0 | 59/59 | pass | yes | 0.260 | 0.473 | 0.1232 | good |
+| `d2nn_inc0` | 5.19 | 5.19 | 1.44 / 4.92 | 1.15 | 0.166 | 0.150 | 0.817 | 2 / 0 | 59/59 | pass | yes | 0.273 | 0.470 | 0.1280 | good |
+| `d2nn` | 7.31 | 7.32 | 3.53 / 4.96 | 1.16 | 0.166 | 0.149 | 0.812 | 2 / 0 | 59/59 | pass | yes | 0.385 | 0.467 | 0.1796 | good |
+| `d2_freshout` | 7.73 | 7.74 | 3.95 / 4.96 | 1.16 | 0.171 | 0.157 | 0.857 | 2 / 0 | 59/59 | pass | yes | 0.407 | 0.493 | 0.2003 | good |
+| `d2_keep3` | 9.89 | 9.89 | 7.35 / 3.73 | 1.16 | 0.171 | 0.159 | 0.861 | 2 / 0 | 59/59 | pass | yes | 0.520 | 0.495 | 0.2572 | good |
+| `d2` | 11.11 | 11.11 | 7.34 / 4.94 | 1.16 | 0.174 | 0.164 | 0.857 | 2 / 0 | 59/59 | pass | yes | 0.584 | 0.493 | 0.2875 | good |
+| `d` | 12.26 | 12.26 | 7.34 / 4.92 | 1.16 | 0.208 | 0.193 | 1.018 | 2 / 0 | 59/59 | pass | yes | 0.644 | 0.585 | 0.3770 | good |
+| `stock` | 19.03 | 19.03 | 19.03 / 0.00 | 1.16 | 0.416 | 0.411 | 1.740 | 40 / 40 | 0/59 | pass | no | 1.000 | 1.000 | invalid |  |
 
 #### ws_noise: ws plus a never-seen state and a revert per cycle (4 steps/cycle)
 
 | variant | final MB | peak MB | target / store MB (final) | test bin MB | edit s | revert s | cycle s | rustc units edit / revert | reuse hits | tests | identical after rollback | size ratio | time ratio | score | good |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| `d2_keep3` | 62.26 | 62.26 | 47.50 / 51.77 | 1.25 | 0.788 | 0.750 | 3.491 | 9 / 0 | 59/59 | pass | yes | 1.133 | 0.592 | 0.6714 | good |
-| `d2_freshout` | 66.63 | 66.63 | 44.83 / 58.81 | 1.25 | 0.775 | 0.726 | 3.439 | 9 / 0 | 59/59 | pass | yes | 1.213 | 0.584 | 0.7079 | good |
-| `d2` | 69.26 | 69.26 | 47.49 / 58.77 | 1.25 | 0.781 | 0.726 | 3.456 | 9 / 0 | 59/59 | pass | yes | 1.261 | 0.587 | 0.7394 | good |
-| `stock` | 54.94 | 54.94 | 54.94 / 0.00 | 1.25 | 1.477 | 1.476 | 5.892 | 180 / 180 | 0/59 | pass | no | 1.000 | 1.000 | invalid |  |
-| `d` | 90.89 | 96.70 | 53.17 / 37.72 | 1.25 | 1.618 | 1.506 | 6.361 | 154 / 129 | 10/59 | pass | no | 1.760 | 1.080 | invalid |  |
+| `n_cl_inc0_debug0` | 26.31 | 26.31 | 26.31 / 0.00 | 1.17 | 0.847 | 0.823 | 3.776 | 180 / 180 | 0/59 | pass | yes | 0.479 | 0.671 | 0.3214 | good |
+| `n_llvm_inc0` | 27.37 | 27.37 | 27.37 / 0.00 | 1.22 | 0.833 | 0.806 | 3.674 | 180 / 180 | 0/59 | pass | yes | 0.498 | 0.653 | 0.3254 | good |
+| `d2nn_inc0_debug0` | 44.45 | 44.45 | 25.12 / 43.35 | 1.11 | 0.628 | 0.611 | 2.831 | 9 / 0 | 59/59 | pass | yes | 0.809 | 0.503 | 0.4071 | good |
+| `d2nn_cl_inc0_debug0` | 47.11 | 47.11 | 26.31 / 45.74 | 1.17 | 0.637 | 0.621 | 2.877 | 9 / 0 | 59/59 | pass | yes | 0.857 | 0.511 | 0.4385 | good |
+| `d2nn_inc0` | 48.39 | 48.39 | 27.37 / 46.01 | 1.22 | 0.650 | 0.610 | 2.842 | 9 / 0 | 59/59 | pass | yes | 0.881 | 0.505 | 0.4449 | good |
+| `d2nn` | 53.11 | 53.11 | 31.70 / 46.58 | 1.23 | 0.672 | 0.616 | 3.020 | 9 / 0 | 59/59 | pass | yes | 0.967 | 0.537 | 0.5189 | good |
+| `d2_keep3` | 62.26 | 62.26 | 47.50 / 51.77 | 1.25 | 0.697 | 0.654 | 3.136 | 9 / 0 | 59/59 | pass | yes | 1.133 | 0.557 | 0.6317 | good |
+| `d2_freshout` | 66.63 | 66.63 | 44.84 / 58.81 | 1.25 | 0.698 | 0.653 | 3.155 | 9 / 0 | 59/59 | pass | yes | 1.213 | 0.561 | 0.6801 | good |
+| `d2` | 69.26 | 69.26 | 47.49 / 58.77 | 1.25 | 0.709 | 0.669 | 3.191 | 9 / 0 | 59/59 | pass | yes | 1.261 | 0.567 | 0.7150 | good |
+| `stock` | 54.94 | 54.94 | 54.94 / 0.00 | 1.25 | 1.414 | 1.399 | 5.626 | 180 / 180 | 0/59 | pass | no | 1.000 | 1.000 | invalid |  |
+| `d` | 90.89 | 96.71 | 53.17 / 37.72 | 1.25 | 1.549 | 1.418 | 6.020 | 154 / 129 | 10/59 | pass | no | 1.760 | 1.070 | invalid |  |
 
 <!-- TABLE_END -->
 
@@ -166,6 +262,17 @@ equals rustc runs).
    unchanged path+inode is reliably 5 ms. Writing into the existing inode would invalidate its code signature.
    Every variant pays this (stock pays it for a brand-new binary every step).
 
+6. **Port of D2 to nightly Cargo:** `parse_dep_info` takes an extra `ws_root` argument; otherwise the patch applied
+   as is (`cargo-slim-d/slim-d2-nightly.patch`). This was the largest single gain after D2 itself (ws score 0.51 ->
+   0.37), all of it from the upstream metadata change above, kept by D2.
+7. **Combinations R5-R7.** D2 + Cranelift (`d2nn_cl*`) and D2 + B (`d2n_b`, `d2nn_b`) gave nothing over plain D2;
+   `UNIT_KEEP=3` is 10% smaller under noise at equal speed (default left at 4, not tuned
+   further). `d2nn_inc0_debug0` is the final best; its noise runs lose to the known
+   no-store configs on score (see summary).
+8. **Plateau:** R5 (reruns + combos), R6 (noise for contenders) and R7 (D2 + incremental off + debug 0) improved
+   the best ws score 0.371 -> 0.323 -> 0.294; the stop rule "clear best under 100 MB and faster than the baseline"
+   applied after R7.
+
 ## Cranelift
 
 Verified against the cg_clif source shipped with `nightly-2026-11-24`
@@ -185,10 +292,38 @@ Verified against the cg_clif source shipped with `nightly-2026-11-24`
   under Cranelift on this Mac; the fixtures' tests do not panic, so all steps still pass, but it is a real
   limitation for Ivan's projects.
 
+### Cranelift sweep result (nightly-2026-11-24, ws / toggle, peak MB and s per cycle)
+
+- Not significant (within noise of `n_cl` ws 31.6 MB / 2.85 s): deps on LLVM, opt-level 1/2/s (deps 0),
+  `debug = "line-tables-only"`, `split-debuginfo = "off"`, `codegen-units = 16`; `codegen-units = 1` 30.9 MB / 2.71 s.
+  `codegen-units = 256` was not run separately (Cargo's dev default is already 256 with incremental on).
+- `debug = 0`: 30.2 MB / 1.81 s and byte-identical rebuilds (no debug map with session-unique object names).
+- incremental off: 27.9 MB / 1.65 s, identical. Both: **`n_cl_inc0_debug0` 26.3 MB / 1.70 s, toggle 1.2 MB / 0.63 s:
+  best Cranelift config** (all known settings). With D2: `d2nn_cl_inc0_debug0` 33.9 MB / 1.29 s.
+- LLVM with the same settings is equal or slightly better (`n_llvm_inc0` 27.4 MB / 1.66 s); the fixtures are
+  small enough that codegen is not the bottleneck, so Cranelift's faster codegen does not show.
+
+## B (rustc driver with fixed temp names)
+
+On macOS rustc's debug map embeds session-unique `.rcgu.o` names, so a rebuild of the same source differs
+(`stock`, `n_llvm`, `n_cl` are not identical after rollback). B removes the session part; rebuilds are then
+byte-identical, and an identical binary skips most of the macOS first-exec check: `n_b` ws 1.94 s vs `n_llvm`
+2.77 s, toggle 0.66 vs 0.82 s, same size. `debug = 0` or incremental off give the same identity (known). With D2
+a revert does not compile, so B changes nothing (`d2nn_b` = `d2nn`).
+
+## Nightly Cargo and `-Zembed-metadata=no`
+
+Nightly Cargo `ae8f06eb4` turns on `-Zembed-metadata=no` only when Cargo itself was built with
+`CFG_RELEASE_CHANNEL=nightly` (or dev) and rustc is nightly. This, not Ivan's `~/.cargo/config.toml`
+(`[unstable] no-embed-metadata = true` is reported as an unused key by every Cargo used here), is why nightly
+targets are 35% smaller (rlibs no longer carry a copy of the metadata). A first nightly D2 build without the
+channel variable produced a 35.3 MB target vs 28.2 MB; rebuilt with it, it matches the rustup nightly Cargo.
+
 ## Disk cap
 
 Every run calls `rb.experiment_usage()` before and after (`results/claude-cap-log.jsonl`); hard stop above
-50 GB SI or below 20 GiB free. The experiment root was 23 GB at the start (mostly the earlier tokio targets).
+50 GB SI or below 20 GiB free. The experiment root was 23 GB at the start (mostly the earlier tokio targets). At the end: 29.1 GB counted
+(experiment root 28.4 GB incl. the D2 Cargo builds, registry growth 0.68 GB), 71 GB free; never near a limit.
 
 ## How to rerun
 
@@ -197,6 +332,10 @@ export PATH=/opt/homebrew/bin:$HOME/.cargo/bin:$PATH TMPDIR=$HOME/Grok/cargo-tar
 # build D2 (once): apply cargo-slim-d/slim-d2.patch to a rust-1.100.0 Cargo checkout, then
 #   CARGO_TARGET_DIR=$HOME/Grok/cargo-target-slim-exp/claude-cargo-d2-target cargo +1.100.0 build [--release]
 #   and copy target/{debug,release}/cargo to ~/Grok/cargo-target-slim-exp/claude-bin/cargo-d2[-release]
-python3 cargo-target-slim/scripts/claude_bench.py run stock,d2 toggle,ws
+# nightly D2: apply cargo-slim-d/slim-d2-nightly.patch to Cargo ae8f06eb4, then
+#   CFG_RELEASE_CHANNEL=nightly CARGO_TARGET_DIR=$HOME/Grok/cargo-target-slim-exp/claude-cargo-nightly-target \
+#     cargo +nightly-2026-11-24 build --release   # copy to claude-bin/cargo-d2-nightly
+python3 cargo-target-slim/scripts/claude_bench.py run stock,d2,d2nn,d2nn_inc0_debug0,n_cl_inc0_debug0 toggle,ws,toggle_noise,ws_noise
+python3 cargo-target-slim/scripts/claude_bench.py score
 python3 cargo-target-slim/scripts/claude_report.py
 ```
