@@ -36,6 +36,13 @@ cache:
 
 See [docs/consuming.md](docs/consuming.md) for the details and how to bump the pin.
 
+## Research
+
+`cargo-target-slim/` is a measurement harness for Cargo `target/` growth
+during repeated `cargo test` runs, plus a 50 GB cap and a comparison of
+cleanup mitigations. See [cargo-target-slim/README.md](cargo-target-slim/README.md)
+and [cargo-target-slim/results/REPORT.md](cargo-target-slim/results/REPORT.md).
+
 ## Development
 
 `just check` runs `mypy --strict` and the pytest suite. To run the tool from a checkout:

@@ -1,0 +1,13 @@
+[package]
+name = "test-host"
+version = "0.1.0"
+edition = "2021"
+description = "Research prototype (approach C): a persistent process that dlopen()s a test dylib per edit"
+publish = false
+
+[dependencies]
+# std + hand-written libc FFI declarations only.
+
+[[bin]]
+name = "test-host"
+path = "src/main.rs"

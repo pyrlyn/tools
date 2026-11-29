@@ -1,0 +1,16 @@
+{
+  "phase": "probe",
+  "peak_experiment_bytes": 4212101120,
+  "final_usage": {
+    "experiment_root": 4106567680,
+    "sccache": 6766592,
+    "registry_now": 422215680,
+    "registry_delta": 105533440,
+    "total": 4212101120,
+    "free": 98545709056
+  },
+  "enforcement_events": [],
+  "finished": "2026-11-29T00:32:33+02:00",
+  "cap_bytes": 50000000000,
+  "stopped": null
+}

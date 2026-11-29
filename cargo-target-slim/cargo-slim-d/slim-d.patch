@@ -1,0 +1,401 @@
+diff --git a/src/compiler/fingerprint/mod.rs b/src/compiler/fingerprint/mod.rs
+index ebaa5c3..7806fd4 100644
+--- a/src/compiler/fingerprint/mod.rs
++++ b/src/compiler/fingerprint/mod.rs
+@@ -500,6 +500,15 @@ pub fn prepare_target(
+         return Ok(Job::new_fresh());
+     };
+ 
++    // slim-D: the unit is dirty by mtime. If this exact content (own sources + the content keys of
++    // all dependencies) was built before, restore that generation instead of recompiling.
++    let slim = slim_d::prepare(build_runner, unit);
++    if let Some(slim) = &slim {
++        if slim.try_restore() {
++            return Ok(Job::new_fresh());
++        }
++    }
++
+     // We're going to rebuild, so ensure the source of the crate passes all
+     // verification checks before we build it.
+     //
+@@ -584,7 +593,13 @@ pub fn prepare_target(
+             write_fingerprint(&loc, &fingerprint)
+         })
+     } else {
+-        Work::new(move |_| write_fingerprint(&loc, &fingerprint))
++        Work::new(move |_| {
++            write_fingerprint(&loc, &fingerprint)?;
++            if let Some(slim) = &slim {
++                slim.store();
++            }
++            Ok(())
++        })
+     };
+ 
+     Ok(Job::new_dirty(write_fingerprint, dirty_reason))
+@@ -2239,3 +2254,365 @@ where
+     );
+     None
+ }
++
++
++/// slim-D prototype: content-addressed generations of a unit's outputs.
++///
++/// Enabled with `CARGO_SLIM_D=1` and `CARGO_SLIM_D_STORE=<dir>`. Cargo's mtime freshness only knows
++/// "changed since the last build", so reverting an edit looks like a new change and rebuilds.
++/// Here the key of a unit is the hash of Cargo's own fingerprint hash, the content of every source
++/// listed in the unit's previous dep-info, and the keys of all its dependencies. A build stores
++/// the unit's outputs (everything in its out dir except `.rcgu.o`, plus its fingerprint dir) under that
++/// key; a later dirty unit with a known key gets the files copied back and counts as fresh.
++mod slim_d {
++    use super::*;
++    use std::collections::hash_map::DefaultHasher;
++    use std::sync::LazyLock;
++
++    static KEYS: LazyLock<Mutex<std::collections::HashMap<PathBuf, Option<u64>>>> =
++        LazyLock::new(|| Mutex::new(std::collections::HashMap::new()));
++
++    /// Total footprint budget for `target/` plus the generation store together (100 MB).
++    const FOOTPRINT_CAP_BYTES: u64 = 100_000_000;
++    /// Generations kept per unit when the byte budget does not bite earlier.
++    const UNIT_GENERATIONS_KEEP: usize = 4;
++    /// Overrides the computed store budget (`FOOTPRINT_CAP_BYTES` minus the live target size), in bytes.
++    const ENV_STORE_MAX_BYTES: &str = "CARGO_SLIM_D_STORE_MAX_BYTES";
++    /// Overrides `UNIT_GENERATIONS_KEEP`.
++    const ENV_UNIT_KEEP: &str = "CARGO_SLIM_D_UNIT_KEEP";
++    /// Per unit: name of the generation that matches the live outputs. Never evicted.
++    const CURRENT_FILE: &str = "CURRENT";
++    /// Marker file of a complete generation; its mtime is the last time it was stored or restored (LRU clock).
++    const COMPLETE_FILE: &str = "COMPLETE";
++    /// Append-only event log in the store root: `store|restore|evict|keep-over-budget <unit>/<entry> [bytes]`.
++    const EVENTS_FILE: &str = "EVENTS.log";
++
++    static EVICT_LOCK: Mutex<()> = Mutex::new(());
++
++    pub struct Slim {
++        entry_dir: Option<PathBuf>,
++        unit_store: PathBuf,
++        out_dir: PathBuf,
++        fp_dir: PathBuf,
++        store_root: PathBuf,
++        target_root: PathBuf,
++        base: u64,
++        sources: Option<Box<dyn Fn() -> Option<u64> + Send + Sync>>,
++        label: String,
++    }
++
++    fn enabled() -> Option<PathBuf> {
++        if env::var("CARGO_SLIM_D").ok().as_deref() != Some("1") {
++            return None;
++        }
++        env::var_os("CARGO_SLIM_D_STORE").map(PathBuf::from)
++    }
++
++    fn hash_sources(pkg_root: PathBuf, build_root: PathBuf, dep_info: PathBuf) -> Option<u64> {
++        let info = super::dep_info::parse_dep_info(&pkg_root, &build_root, &dep_info).ok()??;
++        let mut files: Vec<&PathBuf> = info.files.keys().collect();
++        files.sort();
++        let mut h = DefaultHasher::new();
++        for f in files {
++            f.hash(&mut h);
++            fs::read(f).ok()?.hash(&mut h);
++        }
++        Some(h.finish())
++    }
++
++    /// Key of a unit as seen by its dependents: base hash plus the current content of its sources.
++    fn unit_key(build_runner: &mut BuildRunner<'_, '_>, unit: &Unit) -> Option<u64> {
++        let fp_dir = build_runner.files().fingerprint_dir(unit);
++        if let Some(v) = KEYS.lock().unwrap().get(&fp_dir) {
++            return *v;
++        }
++        let key = compute(build_runner, unit).map(|(base, sources)| {
++            let mut h = DefaultHasher::new();
++            base.hash(&mut h);
++            if let Some(s) = sources {
++                s().hash(&mut h);
++            }
++            h.finish()
++        });
++        KEYS.lock().unwrap().insert(fp_dir, key);
++        key
++    }
++
++    type SourcesFn = Box<dyn Fn() -> Option<u64> + Send + Sync>;
++
++    /// `(base, sources)`: `base` covers Cargo's fingerprint and all dependency keys; `sources`
++    /// hashes the unit's own source files (local, non-build-script-run units only).
++    fn compute(build_runner: &mut BuildRunner<'_, '_>, unit: &Unit) -> Option<(u64, Option<SourcesFn>)> {
++        if unit.mode.is_run_custom_build() && unit.is_local() {
++            return None;
++        }
++        let fp = super::calculate(build_runner, unit).ok()?;
++        let mut h = DefaultHasher::new();
++        fp.hash_u64().hash(&mut h);
++        let deps: Vec<Unit> = build_runner.unit_deps(unit).iter().map(|d| d.unit.clone()).collect();
++        for dep in &deps {
++            unit_key(build_runner, dep)?.hash(&mut h);
++        }
++        let sources: Option<SourcesFn> = if unit.is_local() && !unit.mode.is_run_custom_build() {
++            let pkg_root = unit.pkg.root().to_path_buf();
++            let build_root = super::build_root(build_runner);
++            let dep_info = super::dep_info_loc(build_runner, unit);
++            if !dep_info.exists() {
++                // No previous build of this unit: its key is unknown until it has been built once.
++                let f: SourcesFn = Box::new(move || hash_sources(pkg_root.clone(), build_root.clone(), dep_info.clone()));
++                Some(f)
++            } else {
++                let f: SourcesFn = Box::new(move || hash_sources(pkg_root.clone(), build_root.clone(), dep_info.clone()));
++                Some(f)
++            }
++        } else {
++            None
++        };
++        Some((h.finish(), sources))
++    }
++
++    fn combine(base: u64, sources: Option<u64>) -> u64 {
++        let mut h = DefaultHasher::new();
++        base.hash(&mut h);
++        sources.hash(&mut h);
++        h.finish()
++    }
++
++    pub fn prepare(build_runner: &mut BuildRunner<'_, '_>, unit: &Unit) -> Option<Slim> {
++        let store = enabled()?;
++        if unit.mode.is_run_custom_build() || unit.mode.is_doc() || unit.mode.is_doc_test() {
++            return None;
++        }
++        let (base, sources) = compute(build_runner, unit)?;
++        let fp_dir = build_runner.files().fingerprint_dir(unit);
++        let out_dir = build_runner.files().output_dir(unit);
++        let unit_id = format!("{:016x}", util::hex::hash_u64(&fp_dir));
++        let unit_store = store.join(unit_id);
++        let target_root = build_runner.bcx.ws.target_dir().into_path_unlocked();
++        // Key from the inputs as they are now (needs the previous dep-info for the source list).
++        let pre = sources.as_ref().and_then(|s| s());
++        let have_pre = sources.is_none() || pre.is_some();
++        let entry_dir = have_pre.then(|| unit_store.join(format!("{:016x}", combine(base, pre))));
++        Some(Slim {
++            entry_dir,
++            unit_store,
++            out_dir,
++            fp_dir,
++            store_root: store,
++            target_root,
++            base,
++            sources,
++            label: format!("{} {:?}", unit.pkg.name(), unit.target.kind()),
++        })
++    }
++
++    fn copy_atomic(src: &Path, dst: &Path) -> io::Result<()> {
++        let tmp = dst.with_extension(format!("slim-tmp-{}", std::process::id()));
++        fs::copy(src, &tmp)?;
++        fs::rename(&tmp, dst).inspect_err(|_| drop(fs::remove_file(&tmp)))
++    }
++
++    fn files_of(dir: &Path) -> Vec<(String, PathBuf)> {
++        let mut v = Vec::new();
++        if let Ok(rd) = fs::read_dir(dir) {
++            for e in rd.flatten() {
++                if e.file_type().map(|t| t.is_file()).unwrap_or(false) {
++                    let name = e.file_name().to_string_lossy().into_owned();
++                    if !name.ends_with(".rcgu.o") && !name.contains(".slim-tmp-") {
++                        v.push((name, e.path()));
++                    }
++                }
++            }
++        }
++        v
++    }
++
++    fn dir_bytes(dir: &Path) -> u64 {
++        let mut total = 0;
++        if let Ok(rd) = fs::read_dir(dir) {
++            for e in rd.flatten() {
++                match e.file_type() {
++                    Ok(t) if t.is_dir() => total += dir_bytes(&e.path()),
++                    Ok(t) if t.is_file() => total += e.metadata().map(|m| m.len()).unwrap_or(0),
++                    _ => {}
++                }
++            }
++        }
++        total
++    }
++
++    fn last_used(entry: &Path) -> SystemTime {
++        fs::metadata(entry.join(COMPLETE_FILE)).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH)
++    }
++
++    fn event(store_root: &Path, what: &str, entry: &Path, bytes: Option<u64>) {
++        use std::io::Write;
++        let name = format!(
++            "{}/{}",
++            entry.parent().and_then(|p| p.file_name()).unwrap_or_default().to_string_lossy(),
++            entry.file_name().unwrap_or_default().to_string_lossy()
++        );
++        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(store_root.join(EVENTS_FILE)) {
++            let _ = match bytes {
++                Some(b) => writeln!(f, "{what} {name} {b}"),
++                None => writeln!(f, "{what} {name}"),
++            };
++        }
++    }
++
++    fn unit_keep() -> usize {
++        env::var(ENV_UNIT_KEEP).ok().and_then(|v| v.parse().ok()).unwrap_or(UNIT_GENERATIONS_KEEP)
++    }
++
++    /// Store budget in bytes: explicit override, or the footprint cap minus what the live target occupies.
++    fn store_budget(target_root: &Path) -> u64 {
++        if let Some(v) = env::var(ENV_STORE_MAX_BYTES).ok().and_then(|v| v.parse::<u64>().ok()) {
++            return v;
++        }
++        FOOTPRINT_CAP_BYTES.saturating_sub(dir_bytes(target_root))
++    }
++
++    fn mark_current(unit_store: &Path, entry: &Path) {
++        let name = entry.file_name().unwrap_or_default().to_string_lossy().into_owned();
++        drop(fs::write(unit_store.join(CURRENT_FILE), name));
++    }
++
++    fn generations(store_root: &Path) -> Vec<(PathBuf, PathBuf, SystemTime, u64)> {
++        // (unit_store, entry, last_used, bytes) for every complete generation
++        let mut v = Vec::new();
++        if let Ok(units) = fs::read_dir(store_root) {
++            for u in units.flatten().filter(|u| u.file_type().map(|t| t.is_dir()).unwrap_or(false)) {
++                if let Ok(es) = fs::read_dir(u.path()) {
++                    for e in es.flatten() {
++                        let n = e.file_name().to_string_lossy().into_owned();
++                        if n.starts_with("tmp-") || !e.path().join(COMPLETE_FILE).is_file() {
++                            continue;
++                        }
++                        v.push((u.path(), e.path(), last_used(&e.path()), dir_bytes(&e.path())));
++                    }
++                }
++            }
++        }
++        v
++    }
++
++    /// Evict least-recently-used generations (never a unit's CURRENT one) until the store fits `budget`.
++    fn enforce_budget(store_root: &Path, target_root: &Path) {
++        let _guard = EVICT_LOCK.lock().unwrap();
++        // Per-unit generation count first (cheap, bounded history).
++        let keep = unit_keep();
++        let mut all = generations(store_root);
++        let current = |unit_store: &Path, entry: &Path| {
++            fs::read_to_string(unit_store.join(CURRENT_FILE)).ok().as_deref() == entry.file_name().and_then(|n| n.to_str())
++        };
++        let mut by_unit: std::collections::BTreeMap<PathBuf, Vec<usize>> = Default::default();
++        for (i, g) in all.iter().enumerate() {
++            by_unit.entry(g.0.clone()).or_default().push(i);
++        }
++        let mut dead = vec![false; all.len()];
++        for (_, mut idx) in by_unit {
++            idx.sort_by_key(|&i| std::cmp::Reverse(all[i].2));
++            for &i in idx.iter().skip(keep) {
++                if !current(&all[i].0, &all[i].1) {
++                    drop(fs::remove_dir_all(&all[i].1));
++                    event(store_root, "evict-unit-keep", &all[i].1, Some(all[i].3));
++                    dead[i] = true;
++                }
++            }
++        }
++        let mut live: Vec<_> = all.drain(..).enumerate().filter(|(i, _)| !dead[*i]).map(|(_, g)| g).collect();
++        let budget = store_budget(target_root);
++        let mut total: u64 = live.iter().map(|g| g.3).sum();
++        live.sort_by_key(|g| g.2); // oldest first
++        for g in &live {
++            if total <= budget {
++                break;
++            }
++            if current(&g.0, &g.1) {
++                continue;
++            }
++            if fs::remove_dir_all(&g.1).is_ok() {
++                total = total.saturating_sub(g.3);
++                event(store_root, "evict-budget", &g.1, Some(g.3));
++            }
++        }
++        if total > budget {
++            // Only current generations are left; they are the live outputs' copies and are never evicted.
++            event(store_root, "over-budget-current-only", store_root, Some(total));
++        }
++    }
++
++    impl Slim {
++        pub fn try_restore(&self) -> bool {
++            let Some(entry) = &self.entry_dir else { return false };
++            if !entry.join(COMPLETE_FILE).is_file() {
++                return false;
++            }
++            let ok = (|| -> io::Result<usize> {
++                let mut n = 0;
++                for (sub, dst_dir) in [("out", &self.out_dir), ("fp", &self.fp_dir)] {
++                    fs::create_dir_all(dst_dir)?;
++                    for (name, path) in files_of(&entry.join(sub)) {
++                        let dst = dst_dir.join(name);
++                        copy_atomic(&path, &dst)?;
++                        // The copy keeps the stored mtime; Cargo's freshness needs these files to be
++                        // newer than the sources that were just rewritten, so stamp them now.
++                        filetime::set_file_mtime(&dst, FileTime::now())?;
++                        n += 1;
++                    }
++                }
++                Ok(n)
++            })();
++            match ok {
++                Ok(n) => {
++                    info!("slim-d: restored {} generation {} ({n} files, no rustc run)", self.label, entry.display());
++                    // Bump the entry (LRU clock) and mark it as this unit's current generation.
++                    let _ = fs::write(entry.join(COMPLETE_FILE), b"1");
++                    mark_current(&self.unit_store, entry);
++                    event(&self.store_root, "restore", entry, None);
++                    true
++                }
++                Err(e) => {
++                    info!("slim-d: restore of {} failed: {e}", self.label);
++                    false
++                }
++            }
++        }
++
++        pub fn store(&self) {
++            // Key from the inputs as they are after the build (new dep-info exists now).
++            let post = self.sources.as_ref().and_then(|s| s());
++            if self.sources.is_some() && post.is_none() {
++                return;
++            }
++            let entry = self.unit_store.join(format!("{:016x}", combine(self.base, post)));
++            if entry.join(COMPLETE_FILE).is_file() {
++                mark_current(&self.unit_store, &entry);
++                return;
++            }
++            let tmp = self.unit_store.join(format!("tmp-{}-{:016x}", std::process::id(), combine(self.base, post)));
++            let res = (|| -> io::Result<()> {
++                for (sub, src_dir) in [("out", &self.out_dir), ("fp", &self.fp_dir)] {
++                    fs::create_dir_all(tmp.join(sub))?;
++                    for (name, path) in files_of(src_dir) {
++                        fs::copy(&path, tmp.join(sub).join(name))?;
++                    }
++                }
++                fs::write(tmp.join(COMPLETE_FILE), b"1")?;
++                if entry.exists() {
++                    fs::remove_dir_all(&entry)?;
++                }
++                fs::rename(&tmp, &entry)
++            })();
++            if let Err(e) = res {
++                info!("slim-d: store of {} failed: {e}", self.label);
++                drop(fs::remove_dir_all(&tmp));
++                return;
++            }
++            info!("slim-d: stored {} generation {}", self.label, entry.display());
++            mark_current(&self.unit_store, &entry);
++            event(&self.store_root, "store", &entry, None);
++            enforce_budget(&self.store_root, &self.target_root);
++        }
++    }
++}

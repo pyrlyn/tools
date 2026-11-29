@@ -1,0 +1,245 @@
+variant,cycle,step,wall_s,rc,rustc_invocations,compiling_lines,dirty_units,new_files,new_inodes,changed_mtime,deleted_files,target_bytes,growth_bytes,unit_files,object_files,tests_passed,tests_failed,names_match_original,binary_sha_match_original,test_binary_sha8,binary_marker,notes
+d_stock,0,initial_A,0.774,0,2,1,0,86,0,0,0,3936256,3936256,44,29,81,0,orig,orig,7b6a511c,TOGGLE_A,
+d_stock,1,after_edit,0.559,0,2,1,2,67,4,14,38,4087808,151552,73,58,81,0,n/a,n/a,f1ae2ef5,TOGGLE_B,
+d_stock,1,after_revert,0.577,0,2,1,2,67,4,14,38,4243456,155648,102,87,81,0,true,false,d650f8f2,TOGGLE_A,
+d_stock,1,idle_after_revert,0.195,0,0,0,0,0,0,0,0,4243456,0,102,87,81,0,true,false,d650f8f2,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,2,after_edit,0.539,0,2,1,2,67,4,14,38,4399104,155648,131,116,81,0,n/a,n/a,b3fcf210,TOGGLE_B,
+d_stock,2,after_revert,0.577,0,2,1,2,67,4,14,38,4554752,155648,160,145,81,0,true,false,c41d9442,TOGGLE_A,
+d_stock,2,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4554752,0,160,145,81,0,true,false,c41d9442,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,3,after_edit,0.564,0,2,1,2,67,4,14,38,4710400,155648,189,174,81,0,n/a,n/a,b5a84733,TOGGLE_B,
+d_stock,3,after_revert,0.562,0,2,1,2,67,4,14,38,4866048,155648,218,203,81,0,true,false,41dbf5eb,TOGGLE_A,
+d_stock,3,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4866048,0,218,203,81,0,true,false,41dbf5eb,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,4,after_edit,0.568,0,2,1,2,67,4,14,38,5021696,155648,247,232,81,0,n/a,n/a,030938cf,TOGGLE_B,
+d_stock,4,after_revert,0.577,0,2,1,2,67,4,14,38,5177344,155648,276,261,81,0,true,false,aca6fade,TOGGLE_A,
+d_stock,4,idle_after_revert,0.195,0,0,0,0,0,0,0,0,5177344,0,276,261,81,0,true,false,aca6fade,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,5,after_edit,0.560,0,2,1,2,67,4,14,38,5332992,155648,305,290,81,0,n/a,n/a,72b64e4a,TOGGLE_B,
+d_stock,5,after_revert,0.612,0,2,1,2,67,4,14,38,5488640,155648,334,319,81,0,true,false,812e106e,TOGGLE_A,
+d_stock,5,idle_after_revert,0.200,0,0,0,0,0,0,0,0,5488640,0,334,319,81,0,true,false,812e106e,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,6,after_edit,0.592,0,2,1,2,67,4,14,38,5644288,155648,363,348,81,0,n/a,n/a,e35d9529,TOGGLE_B,
+d_stock,6,after_revert,0.571,0,2,1,2,67,4,14,38,5799936,155648,392,377,81,0,true,false,8f59e073,TOGGLE_A,
+d_stock,6,idle_after_revert,0.192,0,0,0,0,0,0,0,0,5799936,0,392,377,81,0,true,false,8f59e073,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,7,after_edit,0.554,0,2,1,2,67,4,14,38,5955584,155648,421,406,81,0,n/a,n/a,b1bc1824,TOGGLE_B,
+d_stock,7,after_revert,0.587,0,2,1,2,67,4,14,38,6111232,155648,450,435,81,0,true,false,d8d195cd,TOGGLE_A,
+d_stock,7,idle_after_revert,0.208,0,0,0,0,0,0,0,0,6111232,0,450,435,81,0,true,false,d8d195cd,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,8,after_edit,0.571,0,2,1,2,67,4,14,38,6266880,155648,479,464,81,0,n/a,n/a,dcccb164,TOGGLE_B,
+d_stock,8,after_revert,0.566,0,2,1,2,67,4,14,38,6422528,155648,508,493,81,0,true,false,59a2c1ce,TOGGLE_A,
+d_stock,8,idle_after_revert,0.198,0,0,0,0,0,0,0,0,6422528,0,508,493,81,0,true,false,59a2c1ce,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,9,after_edit,0.590,0,2,1,2,67,4,14,38,6578176,155648,537,522,81,0,n/a,n/a,53b0bece,TOGGLE_B,
+d_stock,9,after_revert,0.545,0,2,1,2,67,4,14,38,6733824,155648,566,551,81,0,true,false,e20c7d05,TOGGLE_A,
+d_stock,9,idle_after_revert,0.190,0,0,0,0,0,0,0,0,6733824,0,566,551,81,0,true,false,e20c7d05,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,10,after_edit,0.560,0,2,1,2,67,4,14,38,6889472,155648,595,580,81,0,n/a,n/a,9093a580,TOGGLE_B,
+d_stock,10,after_revert,0.554,0,2,1,2,67,4,14,38,7045120,155648,624,609,81,0,true,false,aa44f0d2,TOGGLE_A,
+d_stock,10,idle_after_revert,0.193,0,0,0,0,0,0,0,0,7045120,0,624,609,81,0,true,false,aa44f0d2,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,11,after_edit,0.599,0,2,1,2,67,4,14,38,7200768,155648,653,638,81,0,n/a,n/a,a6e08b1c,TOGGLE_B,
+d_stock,11,after_revert,0.562,0,2,1,2,67,4,14,38,7356416,155648,682,667,81,0,true,false,dc0e18a7,TOGGLE_A,
+d_stock,11,idle_after_revert,0.196,0,0,0,0,0,0,0,0,7356416,0,682,667,81,0,true,false,dc0e18a7,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,12,after_edit,0.565,0,2,1,2,67,4,14,38,7512064,155648,711,696,81,0,n/a,n/a,9365b880,TOGGLE_B,
+d_stock,12,after_revert,0.558,0,2,1,2,67,4,14,38,7667712,155648,740,725,81,0,true,false,203f3aeb,TOGGLE_A,
+d_stock,12,idle_after_revert,0.195,0,0,0,0,0,0,0,0,7667712,0,740,725,81,0,true,false,203f3aeb,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,13,after_edit,0.558,0,2,1,2,67,4,14,38,7823360,155648,769,754,81,0,n/a,n/a,b1fabf61,TOGGLE_B,
+d_stock,13,after_revert,0.558,0,2,1,2,67,4,14,38,7979008,155648,798,783,81,0,true,false,fe90a434,TOGGLE_A,
+d_stock,13,idle_after_revert,0.207,0,0,0,0,0,0,0,0,7979008,0,798,783,81,0,true,false,fe90a434,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,14,after_edit,0.587,0,2,1,2,67,4,14,38,8134656,155648,827,812,81,0,n/a,n/a,faf4b150,TOGGLE_B,
+d_stock,14,after_revert,0.560,0,2,1,2,67,4,14,38,8290304,155648,856,841,81,0,true,false,ce43addc,TOGGLE_A,
+d_stock,14,idle_after_revert,0.205,0,0,0,0,0,0,0,0,8290304,0,856,841,81,0,true,false,ce43addc,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,15,after_edit,0.560,0,2,1,2,67,4,14,38,8445952,155648,885,870,81,0,n/a,n/a,1b79a176,TOGGLE_B,
+d_stock,15,after_revert,0.574,0,2,1,2,67,4,14,38,8601600,155648,914,899,81,0,true,false,401839ad,TOGGLE_A,
+d_stock,15,idle_after_revert,0.197,0,0,0,0,0,0,0,0,8601600,0,914,899,81,0,true,false,401839ad,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,16,after_edit,0.545,0,2,1,2,67,4,14,38,8757248,155648,943,928,81,0,n/a,n/a,eff5c717,TOGGLE_B,
+d_stock,16,after_revert,0.592,0,2,1,2,67,4,14,38,8912896,155648,972,957,81,0,true,false,58909527,TOGGLE_A,
+d_stock,16,idle_after_revert,0.196,0,0,0,0,0,0,0,0,8912896,0,972,957,81,0,true,false,58909527,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,17,after_edit,0.562,0,2,1,2,67,4,14,38,9068544,155648,1001,986,81,0,n/a,n/a,51a00ce8,TOGGLE_B,
+d_stock,17,after_revert,0.580,0,2,1,2,67,4,14,38,9224192,155648,1030,1015,81,0,true,false,4702a599,TOGGLE_A,
+d_stock,17,idle_after_revert,0.193,0,0,0,0,0,0,0,0,9224192,0,1030,1015,81,0,true,false,4702a599,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,18,after_edit,0.554,0,2,1,2,67,4,14,38,9379840,155648,1059,1044,81,0,n/a,n/a,5002babc,TOGGLE_B,
+d_stock,18,after_revert,0.575,0,2,1,2,67,4,14,38,9535488,155648,1088,1073,81,0,true,false,bb58c3e6,TOGGLE_A,
+d_stock,18,idle_after_revert,0.213,0,0,0,0,0,0,0,0,9535488,0,1088,1073,81,0,true,false,bb58c3e6,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,19,after_edit,0.547,0,2,1,2,67,4,14,38,9691136,155648,1117,1102,81,0,n/a,n/a,e4e8a341,TOGGLE_B,
+d_stock,19,after_revert,0.587,0,2,1,2,67,4,14,38,9846784,155648,1146,1131,81,0,true,false,0d31260d,TOGGLE_A,
+d_stock,19,idle_after_revert,0.198,0,0,0,0,0,0,0,0,9846784,0,1146,1131,81,0,true,false,0d31260d,TOGGLE_A,no source change; every unit should be Fresh
+d_stock,20,after_edit,0.554,0,2,1,2,67,4,14,38,10002432,155648,1175,1160,81,0,n/a,n/a,b6776fe9,TOGGLE_B,
+d_stock,20,after_revert,0.578,0,2,1,2,67,4,14,38,10158080,155648,1204,1189,81,0,true,false,7e084697,TOGGLE_A,
+d_stock,20,idle_after_revert,0.196,0,0,0,0,0,0,0,0,10158080,0,1204,1189,81,0,true,false,7e084697,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,0,initial_A,0.605,0,2,1,0,86,0,0,0,3936256,3936256,44,29,81,0,orig,orig,987f219c,TOGGLE_A,
+d_checksum,1,after_edit,0.563,0,2,1,2,67,4,14,38,4087808,151552,73,58,81,0,n/a,n/a,fda315ae,TOGGLE_B,
+d_checksum,1,after_revert,0.569,0,2,1,2,67,4,14,38,4243456,155648,102,87,81,0,true,false,3cb69508,TOGGLE_A,
+d_checksum,1,idle_after_revert,0.191,0,0,0,0,0,0,0,0,4243456,0,102,87,81,0,true,false,3cb69508,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,2,after_edit,0.550,0,2,1,2,67,4,14,38,4399104,155648,131,116,81,0,n/a,n/a,0f4726f7,TOGGLE_B,
+d_checksum,2,after_revert,0.576,0,2,1,2,67,4,14,38,4554752,155648,160,145,81,0,true,false,f214f9e7,TOGGLE_A,
+d_checksum,2,idle_after_revert,0.208,0,0,0,0,0,0,0,0,4554752,0,160,145,81,0,true,false,f214f9e7,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,3,after_edit,0.573,0,2,1,2,67,4,14,38,4710400,155648,189,174,81,0,n/a,n/a,5de6ae4d,TOGGLE_B,
+d_checksum,3,after_revert,0.590,0,2,1,2,67,4,14,38,4866048,155648,218,203,81,0,true,false,e50dbae5,TOGGLE_A,
+d_checksum,3,idle_after_revert,0.195,0,0,0,0,0,0,0,0,4866048,0,218,203,81,0,true,false,e50dbae5,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,4,after_edit,0.556,0,2,1,2,67,4,14,38,5021696,155648,247,232,81,0,n/a,n/a,1a6cef64,TOGGLE_B,
+d_checksum,4,after_revert,0.573,0,2,1,2,67,4,14,38,5177344,155648,276,261,81,0,true,false,cab62206,TOGGLE_A,
+d_checksum,4,idle_after_revert,0.197,0,0,0,0,0,0,0,0,5177344,0,276,261,81,0,true,false,cab62206,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,5,after_edit,0.553,0,2,1,2,67,4,14,38,5332992,155648,305,290,81,0,n/a,n/a,440bd7a9,TOGGLE_B,
+d_checksum,5,after_revert,0.599,0,2,1,2,67,4,14,38,5488640,155648,334,319,81,0,true,false,015ee896,TOGGLE_A,
+d_checksum,5,idle_after_revert,0.194,0,0,0,0,0,0,0,0,5488640,0,334,319,81,0,true,false,015ee896,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,6,after_edit,0.571,0,2,1,2,67,4,14,38,5644288,155648,363,348,81,0,n/a,n/a,78a5b8a6,TOGGLE_B,
+d_checksum,6,after_revert,0.589,0,2,1,2,67,4,14,38,5799936,155648,392,377,81,0,true,false,fef63ad8,TOGGLE_A,
+d_checksum,6,idle_after_revert,0.201,0,0,0,0,0,0,0,0,5799936,0,392,377,81,0,true,false,fef63ad8,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,7,after_edit,0.569,0,2,1,2,67,4,14,38,5955584,155648,421,406,81,0,n/a,n/a,f40132c6,TOGGLE_B,
+d_checksum,7,after_revert,0.618,0,2,1,2,67,4,14,38,6111232,155648,450,435,81,0,true,false,c17bc14d,TOGGLE_A,
+d_checksum,7,idle_after_revert,0.201,0,0,0,0,0,0,0,0,6111232,0,450,435,81,0,true,false,c17bc14d,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,8,after_edit,0.594,0,2,1,2,67,4,14,38,6266880,155648,479,464,81,0,n/a,n/a,9314e406,TOGGLE_B,
+d_checksum,8,after_revert,0.576,0,2,1,2,67,4,14,38,6422528,155648,508,493,81,0,true,false,8b66e1e8,TOGGLE_A,
+d_checksum,8,idle_after_revert,0.202,0,0,0,0,0,0,0,0,6422528,0,508,493,81,0,true,false,8b66e1e8,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,9,after_edit,0.553,0,2,1,2,67,4,14,38,6578176,155648,537,522,81,0,n/a,n/a,0c972733,TOGGLE_B,
+d_checksum,9,after_revert,0.578,0,2,1,2,67,4,14,38,6733824,155648,566,551,81,0,true,false,05925665,TOGGLE_A,
+d_checksum,9,idle_after_revert,0.202,0,0,0,0,0,0,0,0,6733824,0,566,551,81,0,true,false,05925665,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,10,after_edit,0.551,0,2,1,2,67,4,14,38,6889472,155648,595,580,81,0,n/a,n/a,16b36d09,TOGGLE_B,
+d_checksum,10,after_revert,0.571,0,2,1,2,67,4,14,38,7045120,155648,624,609,81,0,true,false,5b9616a5,TOGGLE_A,
+d_checksum,10,idle_after_revert,0.199,0,0,0,0,0,0,0,0,7045120,0,624,609,81,0,true,false,5b9616a5,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,11,after_edit,0.551,0,2,1,2,67,4,14,38,7200768,155648,653,638,81,0,n/a,n/a,791b042c,TOGGLE_B,
+d_checksum,11,after_revert,0.584,0,2,1,2,67,4,14,38,7356416,155648,682,667,81,0,true,false,5c28c57c,TOGGLE_A,
+d_checksum,11,idle_after_revert,0.200,0,0,0,0,0,0,0,0,7356416,0,682,667,81,0,true,false,5c28c57c,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,12,after_edit,0.559,0,2,1,2,67,4,14,38,7512064,155648,711,696,81,0,n/a,n/a,08d5a7a9,TOGGLE_B,
+d_checksum,12,after_revert,0.580,0,2,1,2,67,4,14,38,7667712,155648,740,725,81,0,true,false,8429ee19,TOGGLE_A,
+d_checksum,12,idle_after_revert,0.199,0,0,0,0,0,0,0,0,7667712,0,740,725,81,0,true,false,8429ee19,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,13,after_edit,0.555,0,2,1,2,67,4,14,38,7823360,155648,769,754,81,0,n/a,n/a,b2b864f2,TOGGLE_B,
+d_checksum,13,after_revert,0.583,0,2,1,2,67,4,14,38,7979008,155648,798,783,81,0,true,false,1f6ea809,TOGGLE_A,
+d_checksum,13,idle_after_revert,0.200,0,0,0,0,0,0,0,0,7979008,0,798,783,81,0,true,false,1f6ea809,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,14,after_edit,0.555,0,2,1,2,67,4,14,38,8134656,155648,827,812,81,0,n/a,n/a,df9af585,TOGGLE_B,
+d_checksum,14,after_revert,0.584,0,2,1,2,67,4,14,38,8290304,155648,856,841,81,0,true,false,300df558,TOGGLE_A,
+d_checksum,14,idle_after_revert,0.201,0,0,0,0,0,0,0,0,8290304,0,856,841,81,0,true,false,300df558,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,15,after_edit,0.560,0,2,1,2,67,4,14,38,8445952,155648,885,870,81,0,n/a,n/a,ed3d15c7,TOGGLE_B,
+d_checksum,15,after_revert,0.605,0,2,1,2,67,4,14,38,8601600,155648,914,899,81,0,true,false,b0f319f0,TOGGLE_A,
+d_checksum,15,idle_after_revert,0.197,0,0,0,0,0,0,0,0,8601600,0,914,899,81,0,true,false,b0f319f0,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,16,after_edit,0.560,0,2,1,2,67,4,14,38,8757248,155648,943,928,81,0,n/a,n/a,58b5c0d8,TOGGLE_B,
+d_checksum,16,after_revert,0.590,0,2,1,2,67,4,14,38,8912896,155648,972,957,81,0,true,false,2284adf7,TOGGLE_A,
+d_checksum,16,idle_after_revert,0.195,0,0,0,0,0,0,0,0,8912896,0,972,957,81,0,true,false,2284adf7,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,17,after_edit,0.557,0,2,1,2,67,4,14,38,9068544,155648,1001,986,81,0,n/a,n/a,8e7c5f37,TOGGLE_B,
+d_checksum,17,after_revert,0.581,0,2,1,2,67,4,14,38,9224192,155648,1030,1015,81,0,true,false,8f992c80,TOGGLE_A,
+d_checksum,17,idle_after_revert,0.198,0,0,0,0,0,0,0,0,9224192,0,1030,1015,81,0,true,false,8f992c80,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,18,after_edit,0.566,0,2,1,2,67,4,14,38,9379840,155648,1059,1044,81,0,n/a,n/a,7a0e8b9f,TOGGLE_B,
+d_checksum,18,after_revert,0.580,0,2,1,2,67,4,14,38,9535488,155648,1088,1073,81,0,true,false,df5306dd,TOGGLE_A,
+d_checksum,18,idle_after_revert,0.195,0,0,0,0,0,0,0,0,9535488,0,1088,1073,81,0,true,false,df5306dd,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,19,after_edit,0.559,0,2,1,2,67,4,14,38,9691136,155648,1117,1102,81,0,n/a,n/a,c853bdd6,TOGGLE_B,
+d_checksum,19,after_revert,0.579,0,2,1,2,67,4,14,38,9846784,155648,1146,1131,81,0,true,false,e421dee1,TOGGLE_A,
+d_checksum,19,idle_after_revert,0.195,0,0,0,0,0,0,0,0,9846784,0,1146,1131,81,0,true,false,e421dee1,TOGGLE_A,no source change; every unit should be Fresh
+d_checksum,20,after_edit,0.564,0,2,1,2,67,4,14,38,10002432,155648,1175,1160,81,0,n/a,n/a,e09eb809,TOGGLE_B,
+d_checksum,20,after_revert,0.583,0,2,1,2,67,4,14,38,10158080,155648,1204,1189,81,0,true,false,58a8b01f,TOGGLE_A,
+d_checksum,20,idle_after_revert,0.196,0,0,0,0,0,0,0,0,10158080,0,1204,1189,81,0,true,false,58a8b01f,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,0,initial_A,0.615,0,2,1,0,86,0,0,0,3936256,3936256,44,29,81,0,orig,orig,5670e37d,TOGGLE_A,
+d_patched,1,after_edit,0.574,0,2,1,2,67,4,14,38,4087808,151552,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,1,after_revert,0.558,0,0,0,2,0,15,15,0,4091904,4096,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,1,idle_after_revert,0.198,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,2,after_edit,0.423,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,2,after_revert,0.330,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,2,idle_after_revert,0.202,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,3,after_edit,0.335,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,3,after_revert,0.320,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,3,idle_after_revert,0.199,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,4,after_edit,0.333,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,4,after_revert,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,4,idle_after_revert,0.194,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,5,after_edit,0.331,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,5,after_revert,0.318,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,5,idle_after_revert,0.198,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,6,after_edit,0.342,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,6,after_revert,0.337,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,6,idle_after_revert,0.198,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,7,after_edit,0.331,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,7,after_revert,0.378,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,7,idle_after_revert,0.199,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,8,after_edit,0.333,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,8,after_revert,0.346,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,8,idle_after_revert,0.192,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,9,after_edit,0.316,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,9,after_revert,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,9,idle_after_revert,0.202,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,10,after_edit,0.336,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,10,after_revert,0.338,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,10,idle_after_revert,0.193,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,11,after_edit,0.321,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,11,after_revert,0.399,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,11,idle_after_revert,0.206,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,12,after_edit,0.329,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,12,after_revert,0.319,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,12,idle_after_revert,0.201,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,13,after_edit,0.347,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,13,after_revert,0.336,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,13,idle_after_revert,0.198,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,14,after_edit,0.320,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,14,after_revert,0.333,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,14,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,15,after_edit,0.331,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,15,after_revert,0.348,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,15,idle_after_revert,0.193,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,16,after_edit,0.333,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,16,after_revert,0.342,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,16,idle_after_revert,0.199,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,17,after_edit,0.343,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,17,after_revert,0.320,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,17,idle_after_revert,0.203,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,18,after_edit,0.339,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,18,after_revert,0.359,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,18,idle_after_revert,0.199,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,19,after_edit,0.335,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,19,after_revert,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,19,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched,20,after_edit,0.342,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,1935e619,TOGGLE_B,
+d_patched,20,after_revert,0.348,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,
+d_patched,20,idle_after_revert,0.196,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,5670e37d,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,0,initial_A,0.614,0,2,1,0,86,0,0,0,3936256,3936256,44,29,81,0,orig,orig,09adaa83,TOGGLE_A,
+d_patched_checksum,1,after_edit,0.555,0,2,1,2,67,4,14,38,4087808,151552,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,1,after_revert,0.425,0,0,0,2,0,15,15,0,4091904,4096,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,1,idle_after_revert,0.199,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,2,after_edit,0.421,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,2,after_revert,0.338,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,2,idle_after_revert,0.198,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,3,after_edit,0.330,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,3,after_revert,0.379,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,3,idle_after_revert,0.192,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,4,after_edit,0.366,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,4,after_revert,0.349,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,4,idle_after_revert,0.193,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,5,after_edit,0.328,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,5,after_revert,0.336,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,5,idle_after_revert,0.196,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,6,after_edit,0.330,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,6,after_revert,0.349,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,6,idle_after_revert,0.195,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,7,after_edit,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,7,after_revert,0.330,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,7,idle_after_revert,0.194,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,8,after_edit,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,8,after_revert,0.343,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,8,idle_after_revert,0.194,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,9,after_edit,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,9,after_revert,0.330,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,9,idle_after_revert,0.199,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,10,after_edit,0.337,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,10,after_revert,0.313,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,10,idle_after_revert,0.196,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,11,after_edit,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,11,after_revert,0.359,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,11,idle_after_revert,0.199,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,12,after_edit,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,12,after_revert,0.334,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,12,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,13,after_edit,0.330,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,13,after_revert,0.327,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,13,idle_after_revert,0.241,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,14,after_edit,0.333,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,14,after_revert,0.343,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,14,idle_after_revert,0.212,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,15,after_edit,0.326,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,15,after_revert,0.342,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,15,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,16,after_edit,0.332,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,16,after_revert,0.343,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,16,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,17,after_edit,0.346,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,17,after_revert,0.330,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,17,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,18,after_edit,0.340,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,18,after_revert,0.340,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,18,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,19,after_edit,0.323,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,19,after_revert,0.331,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,19,idle_after_revert,0.198,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh
+d_patched_checksum,20,after_edit,0.327,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,n/a,n/a,947e7c01,TOGGLE_B,
+d_patched_checksum,20,after_revert,0.354,0,0,0,2,0,15,15,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,
+d_patched_checksum,20,idle_after_revert,0.197,0,0,0,0,0,0,0,0,4091904,0,73,58,81,0,true,true,09adaa83,TOGGLE_A,no source change; every unit should be Fresh

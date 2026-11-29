@@ -1,0 +1,16 @@
+[package]
+name = "rustc-slim"
+version = "0.1.0"
+edition = "2021"
+description = "Prototype rustc wrapper: removes stale per-unit objects after a successful compile; optional content-hash output reuse. std only."
+publish = false
+
+# Standalone: not part of any other workspace, no dependencies on purpose.
+[workspace]
+
+[dependencies]
+
+[profile.release]
+opt-level = 2
+debug = 0
+strip = true

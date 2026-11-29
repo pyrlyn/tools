@@ -1,0 +1,15 @@
+{
+  "phase": "wrapper forward-edit",
+  "peak_experiment_bytes": 1075367936,
+  "final_usage": {
+    "experiment_root": 1026252800,
+    "sccache": 6766592,
+    "registry_now": 365797376,
+    "registry_delta": 49115136,
+    "total": 1075367936,
+    "free": 101629915136
+  },
+  "enforcement_events": [],
+  "finished": "2026-11-29T00:30:37+02:00",
+  "cap_bytes": 50000000000
+}
