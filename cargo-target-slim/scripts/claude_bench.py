@@ -59,6 +59,8 @@ CARGO_CLAUDE = EXP / "claude-bin" / "cargo-d2"
 CARGO_CLAUDE_REL = EXP / "claude-bin" / "cargo-d2-release"
 RUSTUP_CARGO = rb.HOME / ".cargo" / "bin" / "cargo"
 DRIVER = EXP / "driver-target" / "release" / "rustc-slim-driver"
+TOOLCHAINS = rb.HOME / ".rustup" / "toolchains"
+HOST_TRIPLE = "aarch64-apple-darwin"
 STABLE = rb.STABLE_TOOLCHAIN
 NIGHTLY = rb.NIGHTLY_TOOLCHAIN
 STEPS_CSV = rb.RESULTS_DIR / "claude-steps.csv"
@@ -95,6 +97,10 @@ VARIANTS: dict[str, dict[str, Any]] = {
     "stock": {"cargo": CARGO_STOCK, "toolchain": STABLE, "env": {}, "config": ""},
     "d": {"cargo": CARGO_PATCHED, "toolchain": STABLE, "env": {"D": "1"}, "config": ""},
     "d2": {"cargo": CARGO_CLAUDE, "toolchain": STABLE, "env": {"D": "1"}, "config": ""},
+    "d2_keep3": {"cargo": CARGO_CLAUDE, "toolchain": STABLE, "env": {"D": "1", "CARGO_SLIM_D_UNIT_KEEP": "3"}, "config": ""},
+    # Known approach on top of D2: wipe the unit out dir before a compile (upstream Cargo 1.101).
+    "d2_freshout": {"cargo": CARGO_CLAUDE, "toolchain": STABLE, "env": {"D": "1", "CARGO_SLIM_D_FRESH_OUT": "1"},
+                    "config": ""},
     # Official rustup cargo 1.100 (release build) and a release build of D2: realistic wall times.
     "stock_rel": {"cargo": RUSTUP_CARGO, "toolchain": STABLE, "env": {}, "config": ""},
     "d2_rel": {"cargo": CARGO_CLAUDE_REL, "toolchain": STABLE, "env": {"D": "1"}, "config": ""},
@@ -182,6 +188,12 @@ def make_env(spec: dict[str, Any], target: Path, store: Path) -> dict[str, str]:
     env = rb.base_env(spec["toolchain"])
     env.pop("CI", None)
     env.update(CARGO_TARGET_DIR=str(target), TMPDIR=str(TMP_DIR), CARGO_TERM_COLOR="never")
+    # A cargo called by path with RUSTUP_TOOLCHAIN=<name> cannot fingerprint the rustup proxy's rustc
+    # (it looks for toolchains/<name>/bin/rustc without the host triple), disables its rustc info
+    # cache and re-runs `rustc -vV` plus the target queries on every call (~90 ms). Point every
+    # variant, the baseline included, at the toolchain's own binaries.
+    tc_bin = TOOLCHAINS / f"{spec['toolchain']}-{HOST_TRIPLE}" / "bin"
+    env.update(RUSTC=str(tc_bin / "rustc"), RUSTDOC=str(tc_bin / "rustdoc"))
     for k, v in spec["env"].items():
         if k == "D":
             env.update(d_env(store))

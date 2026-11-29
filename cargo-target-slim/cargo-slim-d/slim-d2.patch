@@ -1,5 +1,5 @@
 diff --git a/src/compiler/fingerprint/mod.rs b/src/compiler/fingerprint/mod.rs
-index ebaa5c3..e7391a1 100644
+index ebaa5c3..fbb5e5d 100644
 --- a/src/compiler/fingerprint/mod.rs
 +++ b/src/compiler/fingerprint/mod.rs
 @@ -500,6 +500,16 @@ pub fn prepare_target(
@@ -34,7 +34,7 @@ index ebaa5c3..e7391a1 100644
      };
  
      Ok(Job::new_dirty(write_fingerprint, dirty_reason))
-@@ -2239,3 +2255,482 @@ where
+@@ -2239,3 +2255,502 @@ where
      );
      None
  }
@@ -82,6 +82,8 @@ index ebaa5c3..e7391a1 100644
 +    const ENV_FRESH_OUT: &str = "CARGO_SLIM_D_FRESH_OUT";
 +    /// `0`: copy instead of hard-linking (to measure the prototype's behaviour with D2's keys).
 +    const ENV_LINK: &str = "CARGO_SLIM_D_LINK";
++    /// `1`: stamp restored out-dir files with the current time (the prototype's behaviour).
++    const ENV_STAMP_OUT: &str = "CARGO_SLIM_D_STAMP_OUT";
 +    /// Per unit: name of the generation that matches the live outputs. Never evicted.
 +    const CURRENT_FILE: &str = "CURRENT";
 +    /// Marker file of a complete generation; its mtime is the LRU clock (bumped on every restore).
@@ -425,6 +427,7 @@ index ebaa5c3..e7391a1 100644
 +                return false;
 +            }
 +            let link = env_flag(ENV_LINK, true);
++            let stamp_out = env_flag(ENV_STAMP_OUT, false);
 +            let ok = (|| -> io::Result<usize> {
 +                let mut n = 0;
 +                for (sub, dst_dir, linked) in [("out", &self.out_dir, link), ("fp", &self.fp_dir, false)] {
@@ -432,9 +435,15 @@ index ebaa5c3..e7391a1 100644
 +                    for (name, path) in files_of(&entry.join(sub)) {
 +                        let dst = dst_dir.join(name);
 +                        place(&path, &dst, linked)?;
-+                        // Cargo's freshness needs these files to be newer than the sources that were
-+                        // just rewritten, so stamp them now (a shared inode's mtime is not part of the key).
-+                        filetime::set_file_mtime(&dst, FileTime::now())?;
++                        // Sources are compared with the fingerprint dep-info file, so the copied
++                        // fingerprint files are stamped now. Hard-linked out-dir files keep the mtime
++                        // of their original build: Cargo only compares them with the dependencies'
++                        // outputs, and the original build order already satisfies that. Touching a
++                        // test executable would make macOS re-run its first-launch check (about
++                        // 100 ms per restored binary on this machine).
++                        if !linked || stamp_out {
++                            filetime::set_file_mtime(&dst, FileTime::now())?;
++                        }
 +                        n += 1;
 +                    }
 +                }
@@ -455,16 +464,27 @@ index ebaa5c3..e7391a1 100644
 +            }
 +        }
 +
-+        /// The unit is about to be compiled: make sure no out-dir file shares its inode with the
-+        /// store, so nothing can write into a stored generation.
++        /// The unit is about to be compiled: unlink every out-dir file that shares its inode with a
++        /// stored generation of this unit, so no writer (rustc, the linker) can modify a stored file
++        /// in place. Other files (e.g. rustc's objects hard-linked from the incremental cache) are
++        /// left alone unless `CARGO_SLIM_D_FRESH_OUT=1` (upstream 1.101's out-dir wipe, cleanup).
 +        pub fn before_compile(&self) {
 +            use std::os::unix::fs::MetadataExt;
 +            let fresh_out = env_flag(ENV_FRESH_OUT, false);
++            let mut stored: std::collections::HashSet<(u64, u64)> = Default::default();
++            if let Ok(es) = fs::read_dir(&self.unit_store) {
++                for e in es.flatten() {
++                    for (_, path) in files_of(&e.path().join("out")) {
++                        if let Ok(m) = fs::metadata(&path) {
++                            stored.insert((m.dev(), m.ino()));
++                        }
++                    }
++                }
++            }
 +            if let Ok(rd) = fs::read_dir(&self.out_dir) {
 +                for e in rd.flatten() {
-+                    let shared = e.metadata().map(|m| m.is_file() && m.nlink() > 1).unwrap_or(false);
-+                    let is_file = e.file_type().map(|t| t.is_file()).unwrap_or(false);
-+                    if shared || (fresh_out && is_file) {
++                    let Ok(m) = e.metadata() else { continue };
++                    if m.is_file() && (fresh_out || stored.contains(&(m.dev(), m.ino()))) {
 +                        drop(fs::remove_file(e.path()));
 +                    }
 +                }

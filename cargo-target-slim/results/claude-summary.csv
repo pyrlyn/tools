@@ -1,0 +1,2 @@
+variant,scenario,cycles,final_total,peak_total,final_target,final_store,test_bin_bytes,mean_edit_s,mean_revert_s,mean_cycle_s,compiled_edit,compiled_revert,reuse_steps,reuse_hits,tests_ok,identity_ok,size_ratio,time_ratio,score,under_bar,good
+stock,toggle,20,10158080,10158080,10158080,0,1154904,0.487,0.481,0.968,40,40,39,0,True,False,,,,,
