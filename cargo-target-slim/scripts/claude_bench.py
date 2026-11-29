@@ -57,6 +57,7 @@ CARGO_STOCK = CARGO_D_BIN / "cargo-stock"
 CARGO_PATCHED = CARGO_D_BIN / "cargo-patched"
 CARGO_CLAUDE = EXP / "claude-bin" / "cargo-d2"
 CARGO_CLAUDE_REL = EXP / "claude-bin" / "cargo-d2-release"
+CARGO_NIGHTLY_D2 = EXP / "claude-bin" / "cargo-d2-nightly"
 RUSTUP_CARGO = rb.HOME / ".cargo" / "bin" / "cargo"
 DRIVER = EXP / "driver-target" / "release" / "rustc-slim-driver"
 TOOLCHAINS = rb.HOME / ".rustup" / "toolchains"
@@ -97,6 +98,10 @@ VARIANTS: dict[str, dict[str, Any]] = {
     "stock": {"cargo": CARGO_STOCK, "toolchain": STABLE, "env": {}, "config": ""},
     "d": {"cargo": CARGO_PATCHED, "toolchain": STABLE, "env": {"D": "1"}, "config": ""},
     "d2": {"cargo": CARGO_CLAUDE, "toolchain": STABLE, "env": {"D": "1"}, "config": ""},
+    # Known setting on top of D2: no incremental cache (D2 already serves every revisited state).
+    "d2_inc0": {"cargo": CARGO_CLAUDE, "toolchain": STABLE, "env": {"D": "1", "CARGO_INCREMENTAL": "0"}, "config": ""},
+    "d2_rel_inc0": {"cargo": CARGO_CLAUDE_REL, "toolchain": STABLE, "env": {"D": "1", "CARGO_INCREMENTAL": "0"},
+                    "config": ""},
     "d2_keep3": {"cargo": CARGO_CLAUDE, "toolchain": STABLE, "env": {"D": "1", "CARGO_SLIM_D_UNIT_KEEP": "3"}, "config": ""},
     # Known approach on top of D2: wipe the unit out dir before a compile (upstream Cargo 1.101).
     "d2_freshout": {"cargo": CARGO_CLAUDE, "toolchain": STABLE, "env": {"D": "1", "CARGO_SLIM_D_FRESH_OUT": "1"},
@@ -110,6 +115,10 @@ VARIANTS: dict[str, dict[str, Any]] = {
     # D2 driving the nightly rustc (patched cargo 1.100), with and without B.
     "d2n": {"cargo": CARGO_CLAUDE, "toolchain": NIGHTLY, "env": {"D": "1"}, "config": ""},
     "d2n_b": {"cargo": CARGO_CLAUDE, "toolchain": NIGHTLY, "env": {"D": "1", "RUSTC_WRAPPER": "{DRIVER}"}, "config": ""},
+    # D2 ported onto the nightly Cargo itself (ae8f06eb4, release build), with and without B.
+    "d2nn": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1"}, "config": ""},
+    "d2nn_b": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1", "RUSTC_WRAPPER": "{DRIVER}"},
+               "config": ""},
 }
 
 
@@ -137,6 +146,24 @@ CL_SWEEP: dict[str, tuple[dict[str, str], dict[str, str] | None]] = {
 }
 for _name, (_dev, _deps) in CL_SWEEP.items():
     VARIANTS[_name] = {"cargo": RUSTUP_CARGO, "toolchain": NIGHTLY, "env": {}, "config": cl_config(_dev, _deps)}
+
+INC0 = {"incremental": "false"}
+DEBUG0 = {"debug": "0"}
+B_ENV = {"RUSTC_WRAPPER": "{DRIVER}"}
+# Round 2 of the sweep: winners combined, the same settings on LLVM, and the D2/B combinations.
+VARIANTS.update({
+    "n_cl_inc0_debug0": {"cargo": RUSTUP_CARGO, "toolchain": NIGHTLY, "env": {}, "config": cl_config({**INC0, **DEBUG0})},
+    "n_cl_inc0_cgu1": {"cargo": RUSTUP_CARGO, "toolchain": NIGHTLY, "env": {},
+                       "config": cl_config({**INC0, "codegen-units": "1"})},
+    "n_cl_b": {"cargo": RUSTUP_CARGO, "toolchain": NIGHTLY, "env": B_ENV, "config": cl_config()},
+    "n_llvm_inc0": {"cargo": RUSTUP_CARGO, "toolchain": NIGHTLY, "env": {"CARGO_INCREMENTAL": "0"}, "config": ""},
+    "n_llvm_debug0": {"cargo": RUSTUP_CARGO, "toolchain": NIGHTLY, "env": {"CARGO_PROFILE_DEV_DEBUG": "0"}, "config": ""},
+    "d2nn_inc0": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1", "CARGO_INCREMENTAL": "0"},
+                  "config": ""},
+    "d2nn_cl": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1"}, "config": cl_config()},
+    "d2nn_cl_b": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1", **B_ENV}, "config": cl_config()},
+    "d2nn_cl_inc0": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1"}, "config": cl_config(INC0)},
+})
 
 
 def log(msg: str) -> None:
@@ -188,12 +215,14 @@ def make_env(spec: dict[str, Any], target: Path, store: Path) -> dict[str, str]:
     env = rb.base_env(spec["toolchain"])
     env.pop("CI", None)
     env.update(CARGO_TARGET_DIR=str(target), TMPDIR=str(TMP_DIR), CARGO_TERM_COLOR="never")
-    # A cargo called by path with RUSTUP_TOOLCHAIN=<name> cannot fingerprint the rustup proxy's rustc
-    # (it looks for toolchains/<name>/bin/rustc without the host triple), disables its rustc info
-    # cache and re-runs `rustc -vV` plus the target queries on every call (~90 ms). Point every
-    # variant, the baseline included, at the toolchain's own binaries.
-    tc_bin = TOOLCHAINS / f"{spec['toolchain']}-{HOST_TRIPLE}" / "bin"
-    env.update(RUSTC=str(tc_bin / "rustc"), RUSTDOC=str(tc_bin / "rustdoc"))
+    # A cargo called by path with RUSTUP_TOOLCHAIN=<short name> cannot fingerprint the rustup proxy's
+    # rustc (it looks for toolchains/<short name>/bin/rustc), disables its rustc info cache and re-runs
+    # `rustc -vV` plus the target queries on every call (75-150 ms per step, more with a wrapper).
+    # The rustup proxy itself exports the full name, so proxy-invoked cargos never had this. Give every
+    # variant, the baseline included, the full toolchain name and the toolchain's own binaries.
+    full = f"{spec['toolchain']}-{HOST_TRIPLE}"
+    tc_bin = TOOLCHAINS / full / "bin"
+    env.update(RUSTUP_TOOLCHAIN=full, RUSTC=str(tc_bin / "rustc"), RUSTDOC=str(tc_bin / "rustdoc"))
     for k, v in spec["env"].items():
         if k == "D":
             env.update(d_env(store))
