@@ -165,6 +165,8 @@ VARIANTS.update({
     "d2nn_cl_inc0": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1"}, "config": cl_config(INC0)},
     "d2nn_inc0_debug0": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY,
                          "env": {"D": "1", "CARGO_INCREMENTAL": "0", "CARGO_PROFILE_DEV_DEBUG": "0"}, "config": ""},
+    "d2nn_debug0": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY,
+                    "env": {"D": "1", "CARGO_PROFILE_DEV_DEBUG": "0"}, "config": ""},
     "d2nn_cl_inc0_debug0": {"cargo": CARGO_NIGHTLY_D2, "toolchain": NIGHTLY, "env": {"D": "1"},
                             "config": cl_config({**INC0, **DEBUG0})},
 })
