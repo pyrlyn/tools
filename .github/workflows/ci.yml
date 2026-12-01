@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 jobs:
-  # Which runner the macOS jobs use: pyrlyn/ci's macos-runner action reads the MACOS_RUNNER
+  # Which runner the macOS jobs use: pyrlyn-archive/ci-old's macos-runner action reads the MACOS_RUNNER
   # variable (unset or `hosted` = the hosted label, `xcode-27-local` = the dedicated Mac;
   # fork PRs keep the hosted label).
   macos-runner:
@@ -24,7 +24,7 @@ jobs:
       value: ${{ steps.r.outputs.value }}
     steps:
       - id: r
-        uses: pyrlyn/ci/.github/actions/macos-runner@4b5b5470544893cd515b88c751e92728341c6daa # main
+        uses: pyrlyn-archive/ci-old/.github/actions/macos-runner@9675ff42a0e3785beabccb68b0e4fa65910de453 # main
         with:
           runner: ${{ vars.MACOS_RUNNER }}
           value: '["macos-latest"]'
