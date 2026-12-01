@@ -14,25 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  # Which runner the macOS jobs use: pyrlyn-archive/ci-old's macos-runner action reads the MACOS_RUNNER
-  # variable (unset or `hosted` = the hosted label, `xcode-27-local` = the dedicated Mac;
-  # fork PRs keep the hosted label).
-  macos-runner:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      value: ${{ steps.r.outputs.value }}
-    steps:
-      - id: r
-        uses: pyrlyn-archive/ci-old/.github/actions/macos-runner@9675ff42a0e3785beabccb68b0e4fa65910de453 # main
-        with:
-          runner: ${{ vars.MACOS_RUNNER }}
-          value: '["macos-latest"]'
-
-  # Strict typing (mypy --strict) and the pytest suite; Python and uv come from mise.toml.
   python:
-    needs: macos-runner
-    runs-on: ${{ startsWith(matrix.os, 'macos') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(needs.macos-runner.outputs.value)[0] || matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
