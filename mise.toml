@@ -2,5 +2,5 @@ min_version = "2026.11.14"
 
 [tools]
 python = "3.15.2"
-uv = "0.9"
+uv = "0.13.10"
 just = "1.59.0"
