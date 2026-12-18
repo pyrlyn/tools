@@ -193,7 +193,11 @@ def sweep(args: Sequence[str]) -> int:
             directory = arg
         else:
             return _usage_error()
-    if not re.fullmatch(r"\+?[0-9]+", days) or int(days) > _U32_MAX:
+    # Ten significant digits at most: int() raises on a string of more than 4300 digits.
+    if (
+        not re.fullmatch(r"\+?0*[0-9]{1,10}", days)
+        or int(days.lstrip("+0") or "0") > _U32_MAX
+    ):
         sys.stderr.write(f"ptools sweep: --days must be a whole number, got {days!r}\n")
         return 2
     command = command_from_env("PTOOLS_CARGO_SWEEP", "cargo-sweep sweep")
