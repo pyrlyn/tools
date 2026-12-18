@@ -1,3 +1,10 @@
+---
+title: Cargo target growth measurements
+tags:
+  - tools
+  - research
+---
+
 # Cargo `target/` growth measurements
 
 Measured on Ivan's Mac (Apple Silicon, APFS) on 28–29 November 2026, Europe/Kiev (UTC+2).

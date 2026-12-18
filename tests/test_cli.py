@@ -132,6 +132,19 @@ def test_sweep_is_a_noop_without_cargo_sweep_and_rejects_bad_days(tmp_path: Path
     assert ptools(tmp_path, ["sweep", "--days", "x"]).returncode == 2
 
 
+def test_sweep_rejects_days_too_long_to_convert(tmp_path: Path) -> None:
+    cs = fake(tmp_path, "cs", f'echo "$*" > {tmp_path}/log')
+    out = ptools(tmp_path, ["sweep", "--days", "9" * 5000], {"PTOOLS_CARGO_SWEEP": cs})
+    assert out.returncode == 2
+    assert "--days must be a whole number" in out.stderr
+    assert "Traceback" not in out.stderr
+    assert not (tmp_path / "log").exists()
+    env = {"PTOOLS_CARGO_SWEEP": cs}
+    assert ptools(tmp_path, ["sweep", "--days", "0" * 5000 + "7"], env).returncode == 0
+    assert ptools(tmp_path, ["sweep", "--days", "4294967295"], env).returncode == 0
+    assert ptools(tmp_path, ["sweep", "--days", "4294967296"], env).returncode == 2
+
+
 def test_cpus_prints_a_positive_number(tmp_path: Path) -> None:
     assert int(ptools(tmp_path, ["cpus"]).stdout.strip()) >= 1
 

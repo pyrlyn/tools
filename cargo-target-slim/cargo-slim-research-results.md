@@ -1,3 +1,10 @@
+---
+title: cargo-slim research results
+tags:
+  - tools
+  - research
+---
+
 # cargo-slim research results
 
 Date: 2026-11-29. Machine: M3 Max Mac, macOS. Toolchains: Cargo 1.100 (stock) and nightly-2026-11-24.
