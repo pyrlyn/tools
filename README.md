@@ -52,3 +52,11 @@ and [cargo-target-slim/results/REPORT.md](cargo-target-slim/results/REPORT.md).
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE).
+
+## SonarCloud
+
+CI-based static analysis covers the maintained Python utilities. It requires
+Automatic Analysis to be disabled and uses the organization `SONAR_TOKEN`
+on main pushes and same-repository, non-Dependabot pull requests. Fork PRs
+are not given the token. Existing lint and test CI remains independent; no
+coverage report is imported.
