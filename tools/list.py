@@ -38,7 +38,11 @@ class GhError(RuntimeError):
 
 
 def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    proc = subprocess.run(["gh", *args], capture_output=True, text=True)
+    try:
+        proc = subprocess.run(["gh", *args], capture_output=True, text=True)
+    except OSError as exc:
+        # gh missing or not executable: report it like any other gh failure.
+        raise GhError(f"cannot run gh: {exc}") from exc
     if check and proc.returncode != 0:
         raise GhError((proc.stderr or proc.stdout).strip() or f"gh {' '.join(args)} failed")
     return proc
@@ -46,7 +50,12 @@ def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 def gh_json(*args: str) -> Any:
     out = gh(*args).stdout.strip()
-    return json.loads(out) if out else None
+    if not out:
+        return None
+    try:
+        return json.loads(out)
+    except json.JSONDecodeError as exc:
+        raise GhError(f"gh {' '.join(args)} returned invalid JSON: {exc}") from exc
 
 
 def gh_api_paginated(path: str) -> list[dict[str, Any]]:
@@ -66,6 +75,7 @@ class RepoResult:
     merged: list[int] = field(default_factory=list)
     skipped: dict[int, str] = field(default_factory=dict)
     failed: dict[int, str] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)  # repository-level failures, e.g. listing
 
 
 # --------------------------------------------------------------------------- discovery
@@ -152,9 +162,19 @@ def merge_pr(repo: str, number: int, method: str) -> str:
         "--admin", "--delete-branch", "--match-head-commit", sha, check=False,
     )
     if cli.returncode == 0:
-        info = gh_json("pr", "view", str(number), "--repo", repo, "--json", "mergeCommit")
-        return (info.get("mergeCommit") or {}).get("oid", "")
+        return merge_commit_sha(repo, number)
     cli_err = (cli.stderr or cli.stdout).strip()
+    # gh pr merge --delete-branch merges first and deletes the branch afterwards, so it
+    # exits non-zero when the merge succeeded but the branch could not be deleted. The API
+    # fallback would then fail on the already merged PR and report a merge that happened
+    # as failed. Check the PR state before falling back.
+    try:
+        if pr_state(repo, number) == "MERGED":
+            detail = cli_err.splitlines()[0][:200] if cli_err else "non-zero exit"
+            print(f"    ! #{number} merged, but gh pr merge reported: {detail}")
+            return merge_commit_sha(repo, number)
+    except GhError:
+        pass
     api = gh(
         "api", "-X", "PUT", f"repos/{repo}/pulls/{number}/merge",
         "-f", f"sha={sha}", "-f", f"merge_method={method}", check=False,
@@ -164,13 +184,34 @@ def merge_pr(repo: str, number: int, method: str) -> str:
     raise GhError(f"gh: {cli_err} | api: {(api.stderr or api.stdout).strip()}")
 
 
+def pr_state(repo: str, number: int) -> str:
+    return str(gh_json("pr", "view", str(number), "--repo", repo, "--json", "state")["state"])
+
+
+def merge_commit_sha(repo: str, number: int) -> str:
+    info = gh_json("pr", "view", str(number), "--repo", repo, "--json", "mergeCommit")
+    return str((info.get("mergeCommit") or {}).get("oid", ""))
+
+
 def process_repo(repo: str, args: argparse.Namespace) -> RepoResult:
     result = RepoResult(repo)
     print(f"\n== {repo}")
     print("  Cancelling active Actions runs...")
-    cancel_runs(repo, result, args.dry_run)
+    try:
+        cancel_runs(repo, result, args.dry_run)
+    except GhError as exc:
+        # Keep going: the pull requests can still be listed and merged.
+        result.errors.append(f"list runs: {str(exc).splitlines()[0][:200]}")
+        print(f"  ! could not list Actions runs: {exc}")
 
-    for pr in open_prs(repo):
+    try:
+        prs = open_prs(repo)
+    except GhError as exc:
+        result.errors.append(f"list pull requests: {str(exc).splitlines()[0][:200]}")
+        print(f"  ! could not list pull requests: {exc}")
+        return result
+
+    for pr in prs:
         num = pr["number"]
         if pr["isDraft"]:
             if not args.include_drafts:
@@ -217,6 +258,8 @@ def print_report(results: list[RepoResult], dry_run: bool) -> None:
             print(f"{'':<43}skipped #{n}: {why}")
         for err in r.run_errors:
             print(f"{'':<43}run cancel error {err}")
+        for err in r.errors:
+            print(f"{'':<43}error: {err}")
     total_merged = sum(len(r.merged) for r in results)
     total_failed = sum(len(r.failed) for r in results)
     print(f"\nRepos: {len(results)}  merged: {total_merged}  failed: {total_failed}")
@@ -237,7 +280,10 @@ def main() -> int:
     args = parse_args()
     login = ensure_gh_auth()
     print(f"Authenticated as {login}. Loading repositories...")
-    repos = list_repos(login)
+    try:
+        repos = list_repos(login)
+    except GhError as exc:
+        sys.exit(f"Could not list repositories: {exc}")
     if not repos:
         print("No repositories found.")
         return 0
@@ -258,7 +304,11 @@ def main() -> int:
 
     print("\nOpen PRs:")
     for repo in selected:
-        prs = open_prs(repo)
+        try:
+            prs = open_prs(repo)
+        except GhError as exc:
+            print(f"  {repo:<36} could not list pull requests: {exc}")
+            continue
         drafts = sum(p["isDraft"] for p in prs)
         print(f"  {repo:<36} {len(prs)} open ({drafts} draft)")
 
@@ -274,7 +324,7 @@ def main() -> int:
 
     results = [process_repo(repo, args) for repo in selected]
     print_report(results, args.dry_run)
-    return 1 if any(r.failed or r.run_errors for r in results) else 0
+    return 1 if any(r.failed or r.run_errors or r.errors for r in results) else 0
 
 
 if __name__ == "__main__":
