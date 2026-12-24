@@ -198,3 +198,41 @@ def test_merge_failure_on_an_open_pr_still_uses_the_api_fallback(
     assert result.merged == []
     assert 1 in result.failed
     assert any(call[:3] == ["api", "-X", "PUT"] for call in calls(gh_env))
+
+
+def test_merge_counts_as_merged_when_its_merge_commit_cannot_be_read(
+    gh_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = load_list(monkeypatch)
+    replies = merged_after_delete_failure("MERGED")
+    replies["pr merge 1 --repo pyrlyn/a"] = {}
+    replies["pr view 1 --repo pyrlyn/a --json mergeCommit"] = {"stderr": "HTTP 502", "code": 1}
+    scenario(gh_env, replies)
+    result = module.process_repo("pyrlyn/a", args())
+    assert result.merged == [1]
+    assert result.failed == {}
+
+
+def test_merge_after_a_branch_delete_failure_counts_when_its_merge_commit_cannot_be_read(
+    gh_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = load_list(monkeypatch)
+    replies = merged_after_delete_failure("MERGED")
+    replies["pr view 1 --repo pyrlyn/a --json mergeCommit"] = {"stderr": "HTTP 502", "code": 1}
+    scenario(gh_env, replies)
+    result = module.process_repo("pyrlyn/a", args())
+    assert result.merged == [1]
+    assert result.failed == {}
+    assert not any(call[:3] == ["api", "-X", "PUT"] for call in calls(gh_env))
+
+
+def test_api_fallback_merge_with_an_unreadable_reply_counts_as_merged(
+    gh_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = load_list(monkeypatch)
+    replies = merged_after_delete_failure("OPEN")
+    replies["api -X PUT repos/pyrlyn/a/pulls/1/merge"] = {"stdout": "<html>ok</html>"}
+    scenario(gh_env, replies)
+    result = module.process_repo("pyrlyn/a", args())
+    assert result.merged == [1]
+    assert result.failed == {}

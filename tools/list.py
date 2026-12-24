@@ -169,27 +169,46 @@ def merge_pr(repo: str, number: int, method: str) -> str:
     # fallback would then fail on the already merged PR and report a merge that happened
     # as failed. Check the PR state before falling back.
     try:
-        if pr_state(repo, number) == "MERGED":
-            detail = cli_err.splitlines()[0][:200] if cli_err else "non-zero exit"
-            print(f"    ! #{number} merged, but gh pr merge reported: {detail}")
-            return merge_commit_sha(repo, number)
+        merged = pr_state(repo, number) == "MERGED"
     except GhError:
-        pass
+        merged = False
+    if merged:
+        detail = cli_err.splitlines()[0][:200] if cli_err else "non-zero exit"
+        print(f"    ! #{number} merged, but gh pr merge reported: {detail}")
+        return merge_commit_sha(repo, number)
     api = gh(
         "api", "-X", "PUT", f"repos/{repo}/pulls/{number}/merge",
         "-f", f"sha={sha}", "-f", f"merge_method={method}", check=False,
     )
     if api.returncode == 0:
-        return json.loads(api.stdout).get("sha", "")
+        # The merge is done: an unreadable reply must not turn it into a failure.
+        try:
+            reply = json.loads(api.stdout)
+        except json.JSONDecodeError:
+            return ""
+        return str(reply.get("sha", "")) if isinstance(reply, dict) else ""
     raise GhError(f"gh: {cli_err} | api: {(api.stderr or api.stdout).strip()}")
 
 
 def pr_state(repo: str, number: int) -> str:
-    return str(gh_json("pr", "view", str(number), "--repo", repo, "--json", "state")["state"])
+    info = gh_json("pr", "view", str(number), "--repo", repo, "--json", "state")
+    if not isinstance(info, dict):
+        raise GhError(f"gh pr view {number} returned no state")
+    return str(info.get("state", ""))
 
 
 def merge_commit_sha(repo: str, number: int) -> str:
-    info = gh_json("pr", "view", str(number), "--repo", repo, "--json", "mergeCommit")
+    """Merge commit of a PR that is already merged; "" when it cannot be read.
+
+    Called only after the merge happened, so a failed lookup must not report the PR as failed.
+    """
+    try:
+        info = gh_json("pr", "view", str(number), "--repo", repo, "--json", "mergeCommit")
+    except GhError as exc:
+        print(f"    ! #{number} merged, but its merge commit could not be read: {exc}")
+        return ""
+    if not isinstance(info, dict):
+        return ""
     return str((info.get("mergeCommit") or {}).get("oid", ""))
 
 
