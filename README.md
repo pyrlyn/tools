@@ -35,6 +35,7 @@ cache:
 ```
 
 See [docs/consuming.md](docs/consuming.md) for the details and how to bump the pin.
+All documentation starts at [docs/Home.md](docs/Home.md).
 
 ## Research
 

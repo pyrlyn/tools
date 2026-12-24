@@ -1,3 +1,10 @@
+---
+title: Consuming pyrlyn/tools
+tags:
+  - tools
+  - guide
+---
+
 # Consuming pyrlyn/tools
 
 `ptools` is a strictly typed, standard-library-only Python package (Python 3.11 or newer). mise
