@@ -10,5 +10,6 @@ to `main`.
   second repository is moved onto it in the same series of pull requests.
 - Tools take no runtime dependencies unless they earn it: consumers install them from source
   with uv.
-- CI workflows do not live here; the thin caller in `.github/workflows/ci.yml` uses
-  pyrlyn/ci.
+- The workflows in `.github/workflows` are generated from `ci/cue` with the shared parts of pyrlyn/ci
+  (`bash ci/cue/gen.sh`). CI starts once per pull request, when it is opened or marked ready for
+  review; a `/ci` comment runs it again.

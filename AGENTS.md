@@ -44,3 +44,14 @@ notes live in `docs/` and start from `docs/Home.md`.
 - Standard library only at runtime; no dependencies without a reason.
 - Consumers pin a tag or SHA of this repository: do not change a released tag's behavior;
   tag a new version.
+
+## CI workflows
+
+`.github/workflows/*.yml` are generated from the CUE package in `ci/cue`, which takes the shared
+rules from [pyrlyn/ci](https://github.com/pyrlyn/ci). Edit the CUE, never the YAML:
+
+```bash
+bash ci/cue/gen.sh         # write the workflows
+bash ci/cue/gen.sh check   # what CI checks
+bash ci/cue/gen.sh update  # take the newest pyrlyn/ci, then write them
+```
