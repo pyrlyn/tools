@@ -44,7 +44,7 @@ _check: {
 		with: "persist-credentials": false
 	}, {
 		uses: shared.#Actions.mise.ref
-		with: version: "2026.12.10"
+		with: version: "2026.12.15"
 	}, {
 		run: "mise exec -- just check"
 	}]
