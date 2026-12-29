@@ -1,0 +1,6 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pyrlyn/docs-template/v0.1.0/site.schema.json",
+  "generator": "pyrlyn/docs-template",
+  "version": "v0.1.0",
+  "docsDomain": "{{docs_domain}}"
+}
