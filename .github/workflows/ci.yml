@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: "2026.12.10"
+          version: "2026.12.15"
       - run: mise exec -- just check
   macos:
     name: python (macos-latest)
@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: "2026.12.10"
+          version: "2026.12.15"
       - run: mise exec -- just check
   manual-result:
     name: manual result
