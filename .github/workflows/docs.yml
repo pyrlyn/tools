@@ -1,0 +1,46 @@
+name: Docs
+
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - "docs/**"
+      - "README.md"
+      - "assets/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Docs build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Read the pinned template version
+        id: pin
+        run: |
+          version=$(node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync(fs.existsSync("website/site.json")?"website/site.json":"docs/site.json","utf8"));process.stdout.write(String(p.version||""))')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check out pyrlyn/docs-template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pyrlyn/docs-template
+          ref: ${{ steps.pin.outputs.version }}
+          path: .docs-template
+          persist-credentials: false
+      - name: Build the documentation site
+        env:
+          PYRLYN_DOCS_TEMPLATE: ${{ github.workspace }}/.docs-template
+        run: node website/build.mjs
+      - name: Check generated pages and local links
+        run: node .docs-template/scripts/check-site.mjs website/dist

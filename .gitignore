@@ -8,3 +8,5 @@ __pycache__/
 .obsidian/workspace*.json
 .obsidian/cache
 ci/cue/.deps/
+website/.template/
+website/dist/
