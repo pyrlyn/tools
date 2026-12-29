@@ -40,3 +40,7 @@ Measurements of Cargo `target/` growth and of ways to limit it. The code and dat
 - [AGENTS.md](../AGENTS.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
 - [LICENSE](../LICENSE)
+
+## Review notes
+
+- [[2026-12-27-review-notes]]: findings of the Dec 27 review that are not bugs
