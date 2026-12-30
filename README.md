@@ -1,4 +1,4 @@
-# pyrlyn/tools
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> pyrlyn/tools</h1>
 
 Shared development tooling for pyrlyn Rust and Swift repositories: the helpers that several
 repositories used to carry as copy-pasted justfile recipes and scripts. Shared CI lives in
