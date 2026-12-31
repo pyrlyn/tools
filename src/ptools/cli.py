@@ -4,12 +4,13 @@
 
 """`ptools`: the development helpers that the justfiles of several pyrlyn repositories used to
 carry as copy-pasted recipes. Standard library only. Behavior and exit codes match the former
-Rust binary."""
+Rust binary, except that `swarfr` refuses unknown options and a missing directory that was named."""
 
 from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -24,7 +25,8 @@ Usage:
       the archives. --dry-run previews --autoclean.
   ptools swarfr [TARGET_DIR]
       Lossless cleanup of the cargo target directory with swarfr (compress + dedupe, never
-      deletes). A no-op when swarfr is not installed or the directory does not exist.
+      deletes). A no-op when swarfr is not installed or the default directory does not exist;
+      a TARGET_DIR that does not exist is an error.
   ptools sweep [--days N] [--dry-run] [DIR]
       Remove cargo build artifacts not used for N days (default 1, or PTOOLS_SWEEP_DAYS) with
       cargo-sweep, recursively under DIR (default: .). --dry-run only reports. A no-op when
@@ -89,17 +91,8 @@ def exit_code(code: int) -> int:
 
 
 def on_path(program: str) -> bool:
-    if os.sep in program or (os.altsep is not None and os.altsep in program):
-        return os.path.isfile(program)
-    path = os.environ.get("PATH")
-    if path is None:
-        return False
-    for directory in path.split(os.pathsep):
-        if os.path.isfile(os.path.join(directory, program)):
-            return True
-        if sys.platform == "win32" and os.path.isfile(os.path.join(directory, program + ".exe")):
-            return True
-    return False
+    """Whether `program`, a name or a path, can be executed."""
+    return shutil.which(program) is not None
 
 
 def dir_size(directory: str) -> int:
@@ -158,6 +151,11 @@ def cache(args: Sequence[str]) -> int:
 
 
 def swarfr(args: Sequence[str]) -> int:
+    if len(args) > 1 or any(arg.startswith("-") for arg in args):
+        return _usage_error()
+    if args and not os.path.isdir(args[0]):
+        sys.stderr.write(f"ptools swarfr: not a directory: {args[0]}\n")
+        return 2
     directory = args[0] if args else target_dir()
     command = command_from_env("PTOOLS_SWARFR", "swarfr")
     if not command or not on_path(command[0]):

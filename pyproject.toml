@@ -24,6 +24,8 @@ packages = ["src/ptools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The suite also runs from a checkout without an installed package.
+pythonpath = ["src"]
 
 # Strict typing is enforced by `just typecheck` (and CI): every function is annotated and
 # `from __future__ import annotations` is used in each module. tools/list.py is a standalone

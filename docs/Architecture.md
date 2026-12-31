@@ -46,11 +46,12 @@ Design decisions stated in the code and the repository rules:
 - **Arguments are parsed by hand.** There is no `argparse`; each subcommand checks its own
   arguments and falls back to the usage text.
 - **Optional tools degrade to a no-op.** `swarfr` and `sweep` check with `on_path` whether the
-  tool exists before running it. If it does not, they print how to get it and return 0, so a
-  recipe that calls them does not fail on a machine without the tool. `cache` has no such
+  tool exists and is executable before running it. If not, they print how to get it and return 0,
+  so a recipe that calls them does not fail on a machine without the tool. `cache` has no such
   check: a missing `cargo-cache` is an error.
 - **Same behavior as the earlier Rust binary.** The module docstring states that behavior and
-  exit codes match the former Rust binary.
+  exit codes match the former Rust binary. The exception is `swarfr`, which refuses unknown options
+  and a missing directory that was named, so that a typo does not pass as success.
 - **Exit codes stay in 0..255.** `run` turns a child killed by a signal into 1, and `exit_code`
   turns any value outside 0..255 into 1.
 
