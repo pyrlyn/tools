@@ -28,7 +28,7 @@ Functions in `cli.py`:
 | `cpus` | Logical CPUs usable by the process: `os.process_cpu_count` where it exists, then `os.sched_getaffinity`, then `os.cpu_count`, then 4. |
 | `command_from_env` | Reads a command from an environment variable and splits it on whitespace. |
 | `run` | Runs a command and returns its exit code. Raises `RuntimeError` when it cannot start. |
-| `on_path` | Reports whether a program exists, as a path or on `PATH`. |
+| `on_path` | Reports whether a program can be executed, as a path or on `PATH` (`shutil.which`). |
 | `target_dir`, `dir_size`, `human` | Locate the Cargo target directory, measure it, format the size. |
 
 Usage is described in [[Usage]], the design in [[Architecture#ptools]].
@@ -38,7 +38,8 @@ Usage is described in [[Usage]], the design in [[Architecture#ptools]].
 [tests/test_cli.py](../tests/test_cli.py) is the pytest suite. It runs the real command
 (`python -m ptools`) in a temporary directory and replaces `cargo-cache`, `swarfr` and
 `cargo-sweep` with `sh` scripts that record their arguments, so it needs no network and no
-installed tools. The whole module is skipped on Windows because the stand-ins are shell scripts.
+installed tools. The package does not have to be installed either: `pyproject.toml` puts `src` on
+the path of pytest, and the helper puts it on `PYTHONPATH` of the command. The whole module is skipped on Windows because the stand-ins are shell scripts.
 
 ## tools/list.py
 
@@ -53,8 +54,10 @@ What it does, in order:
    first, and lets the user select some.
 3. Shows the open pull requests per repository and asks for confirmation. The default answer
    is no.
-4. For each selected repository, cancels the active GitHub Actions runs, then merges every open
-   pull request, oldest first.
+4. For each selected repository, cancels the active GitHub Actions runs, then merges the pull
+   requests of that listing, oldest first. Each merge names the head commit from the listing, so
+   a pull request that changed after the confirmation is reported as failed, and one that was
+   opened later is not touched. A repository that could not be listed is only reported.
 
 | Flag | Effect |
 | --- | --- |
@@ -66,7 +69,7 @@ What it does, in order:
 > A merge uses `gh pr merge --admin --delete-branch`, so it bypasses branch protection and
 > deletes the head branch. Run it with `--dry-run` first.
 
-The script exits with 1 when a merge or a run cancellation failed, otherwise 0.
+The script exits with 1 when a listing, a merge or a run cancellation failed, otherwise 0.
 
 ## cargo-target-slim
 

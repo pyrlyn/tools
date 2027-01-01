@@ -236,3 +236,66 @@ def test_api_fallback_merge_with_an_unreadable_reply_counts_as_merged(
     result = module.process_repo("pyrlyn/a", args())
     assert result.merged == [1]
     assert result.failed == {}
+
+
+def test_merge_uses_the_commit_from_the_listing(
+    gh_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = load_list(monkeypatch)
+    replies = merged_after_delete_failure("OPEN")
+    # Somebody pushed after the listing: GitHub now has another head commit.
+    replies["pr view 1 --repo pyrlyn/a --json headRefOid"] = {"stdout": '{"headRefOid":"new"}'}
+    replies["pr merge 1 --repo pyrlyn/a"] = {"stderr": "Head branch was modified", "code": 1}
+    scenario(gh_env, replies)
+    result = module.process_repo("pyrlyn/a", args(), [pr(1)])
+    assert result.merged == []
+    assert "Head branch was modified" in result.failed[1]
+    merges = [call for call in calls(gh_env) if call[:2] == ["pr", "merge"]]
+    assert [call[call.index("--match-head-commit") + 1] for call in merges] == ["abc"]
+    fallback = [call for call in calls(gh_env) if call[:3] == ["api", "-X", "PUT"]]
+    assert ["sha=abc" in call for call in fallback] == [True]
+
+
+def test_main_merges_only_what_was_listed_before_the_confirmation(
+    gh_env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    module = load_list(monkeypatch)
+    replies: dict[str, dict[str, object]] = {
+        **merged_after_delete_failure("MERGED"),
+        "api user": {"stdout": '{"login":"someone"}'},
+        "api --paginate --slurp user/orgs": {"stdout": "[[]]"},
+        "api --paginate --slurp user/repos": {
+            "stdout": '[[{"full_name":"pyrlyn/a"},{"full_name":"pyrlyn/b"}]]'
+        },
+        "pr list --repo pyrlyn/b": {"stderr": "HTTP 502", "code": 1},
+        "pr merge": {},
+    }
+    scenario(gh_env, replies)
+
+    class Answer:
+        def __init__(self, value: object) -> None:
+            self.value = value
+
+        def ask(self) -> object:
+            return self.value
+
+    def confirm(*_: object, **__: object) -> Answer:
+        # While the question is open, another pull request appears and the failed listing recovers.
+        late = dict(replies)
+        late["pr list --repo pyrlyn/a"] = {"stdout": json.dumps([pr(1), pr(2)])}
+        late["pr list --repo pyrlyn/b"] = {"stdout": json.dumps([pr(3)])}
+        scenario(gh_env, late)
+        return Answer(True)
+
+    questions = sys.modules["questionary"]
+    monkeypatch.setattr(
+        questions, "checkbox", lambda *_, **__: Answer(["pyrlyn/a", "pyrlyn/b"]), raising=False
+    )
+    monkeypatch.setattr(questions, "select", lambda *_, **__: Answer("Merge all open PRs"), raising=False)
+    monkeypatch.setattr(questions, "confirm", confirm, raising=False)
+    monkeypatch.setattr(sys, "argv", ["list.py"])
+
+    assert module.main() == 1  # the repository that could not be listed is reported
+    assert "error: list pull requests: HTTP 502" in capsys.readouterr().out
+    merges = [call[:5] for call in calls(gh_env) if call[:2] == ["pr", "merge"]]
+    assert merges == [["pr", "merge", "1", "--repo", "pyrlyn/a"]]

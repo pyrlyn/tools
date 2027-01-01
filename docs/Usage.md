@@ -40,7 +40,10 @@ the first argument, or the target directory when there is none.
 
 - When `swarfr` is not found, it prints `swarfr not found; install it with: ketch install swarfr`
   and succeeds.
-- When the directory does not exist, it does nothing and succeeds.
+- When no directory was named and the target directory does not exist, it does nothing and succeeds.
+- When the named directory does not exist, it prints `ptools swarfr: not a directory: <directory>` and
+  fails with exit code 2, also when swarfr is not installed.
+- An option or a second argument is a usage error.
 - swarfr's exit code 2 means there was nothing to do and is treated as success.
 
 ## sweep
@@ -80,7 +83,7 @@ that contains spaces cannot be given this way.
 | --- | --- |
 | 0 | Success, including the no-op cases of `swarfr` and `sweep`. |
 | 1 | The external command could not be started, was killed by a signal, or returned a code outside 0..255. |
-| 2 | Usage error: unknown subcommand or flag, or a missing value for `--days` (the usage text goes to standard error); or a `--days` value that is not a whole number (a one-line message goes to standard error). |
+| 2 | Usage error: unknown subcommand or flag, or a missing value for `--days` (the usage text goes to standard error); or a `--days` value that is not a whole number or a named `swarfr` directory that does not exist (a one-line message goes to standard error). |
 | other | The exit code of the external command, passed through. |
 
 ## Example

@@ -150,13 +150,12 @@ def cancel_runs(repo: str, result: RepoResult, dry_run: bool) -> None:
             print(f"    ! could not cancel {label}: {msg}")
 
 
-def current_head_sha(repo: str, number: int) -> str:
-    return gh_json("pr", "view", str(number), "--repo", repo, "--json", "headRefOid")["headRefOid"]
+def merge_pr(repo: str, number: int, method: str, sha: str) -> str:
+    """Admin-merge a PR. Returns merge commit sha; raises GhError on failure.
 
-
-def merge_pr(repo: str, number: int, method: str) -> str:
-    """Admin-merge a PR. Returns merge commit sha; raises GhError on failure."""
-    sha = current_head_sha(repo, number)  # re-fetch: earlier merges move the base
+    `sha` is the head commit from the confirmed listing. GitHub refuses the merge when the head has
+    moved since, so a later push is reported as a failure instead of being merged unseen.
+    """
     cli = gh(
         "pr", "merge", str(number), "--repo", repo, f"--{method}",
         "--admin", "--delete-branch", "--match-head-commit", sha, check=False,
@@ -212,7 +211,10 @@ def merge_commit_sha(repo: str, number: int) -> str:
     return str((info.get("mergeCommit") or {}).get("oid", ""))
 
 
-def process_repo(repo: str, args: argparse.Namespace) -> RepoResult:
+def process_repo(
+    repo: str, args: argparse.Namespace, confirmed: list[dict[str, Any]] | None = None
+) -> RepoResult:
+    """Merge the `confirmed` pull requests, or list the open ones now when there is no listing."""
     result = RepoResult(repo)
     print(f"\n== {repo}")
     print("  Cancelling active Actions runs...")
@@ -223,12 +225,15 @@ def process_repo(repo: str, args: argparse.Namespace) -> RepoResult:
         result.errors.append(f"list runs: {str(exc).splitlines()[0][:200]}")
         print(f"  ! could not list Actions runs: {exc}")
 
-    try:
-        prs = open_prs(repo)
-    except GhError as exc:
-        result.errors.append(f"list pull requests: {str(exc).splitlines()[0][:200]}")
-        print(f"  ! could not list pull requests: {exc}")
-        return result
+    if confirmed is not None:
+        prs = confirmed
+    else:
+        try:
+            prs = open_prs(repo)
+        except GhError as exc:
+            result.errors.append(f"list pull requests: {str(exc).splitlines()[0][:200]}")
+            print(f"  ! could not list pull requests: {exc}")
+            return result
 
     for pr in prs:
         num = pr["number"]
@@ -250,7 +255,7 @@ def process_repo(repo: str, args: argparse.Namespace) -> RepoResult:
             result.merged.append(num)
             continue
         try:
-            sha = merge_pr(repo, num, args.method)
+            sha = merge_pr(repo, num, args.method, pr["headRefOid"])
             result.merged.append(num)
             print(f"  ✓ #{num} merged {sha[:10]}")
         except GhError as exc:
@@ -322,26 +327,30 @@ def main() -> int:
         return 0
 
     print("\nOpen PRs:")
+    listed: dict[str, list[dict[str, Any]]] = {}
+    unlisted: list[RepoResult] = []  # never shown, so never confirmed: only reported
     for repo in selected:
         try:
             prs = open_prs(repo)
         except GhError as exc:
             print(f"  {repo:<36} could not list pull requests: {exc}")
+            unlisted.append(RepoResult(repo, errors=[f"list pull requests: {str(exc).splitlines()[0][:200]}"]))
             continue
+        listed[repo] = prs
         drafts = sum(p["isDraft"] for p in prs)
         print(f"  {repo:<36} {len(prs)} open ({drafts} draft)")
 
     mode = "DRY RUN — nothing will change. " if args.dry_run else ""
     warning = (
         f"{mode}This will CANCEL ALL queued/running Actions runs and ADMIN-MERGE "
-        f"({args.method}) every open PR{' including drafts' if args.include_drafts else ' (drafts skipped)'}, "
+        f"({args.method}) every listed PR{' including drafts' if args.include_drafts else ' (drafts skipped)'}, "
         "BYPASSING branch protection and deleting head branches. Continue?"
     )
     if not questionary.confirm(warning, default=False).ask():
         print("Aborted.")
         return 0
 
-    results = [process_repo(repo, args) for repo in selected]
+    results = [process_repo(repo, args, prs) for repo, prs in listed.items()] + unlisted
     print_report(results, args.dry_run)
     return 1 if any(r.failed or r.run_errors or r.errors for r in results) else 0
 
