@@ -14,6 +14,7 @@ Map of the notes in this vault. The repository root is the vault; notes live in 
 - [[Overview]]: what the repository is, who uses it and what exists today.
 - [[Architecture]]: how the `ptools` command is put together and how it talks to the tools it wraps.
 - [[Modules]]: every directory and file, with its role and entry points.
+- [[remaining-work|Remaining work]]: what is left to do, in priority order.
 
 ## Guides
 
